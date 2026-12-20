@@ -104,7 +104,7 @@ func (s *Shell) menuGroups() []menuGroup {
 				}
 				s.scholarToggleSidebarAt(float32(width))
 			}},
-			{id: "outline", label: "showOutline", run: func(s *Shell) {
+			{id: "outline", label: "showOutline", mods: cmd | shift, key: ui.KeyD, run: func(s *Shell) {
 				if p := s.scholarForTab(s.activeTab()); p != nil {
 					p.navigation.outlineOpen = !p.navigation.outlineOpen
 					return
@@ -255,6 +255,9 @@ func (s *Shell) menus(c *ui.Context) {
 					m.Separator()
 				}
 				item := m.Item(s.itemLabel(it)).Disabled(it.id == "scholarCite" && !isManuscript(s.activeTab()))
+				if on, ok := s.viewToggle(it.id); ok {
+					item.Checked(on)
+				}
 				if it.key != 0 {
 					item.Shortcut(it.mods, it.key)
 				}
@@ -279,6 +282,23 @@ func (s *Shell) menus(c *ui.Context) {
 			}
 		})
 	}
+}
+
+// viewToggle informa se o comando é uma opção de exibição liga/desliga e se está ligada (✓ no menu Exibir).
+func (s *Shell) viewToggle(id string) (on, ok bool) {
+	switch id {
+	case "sidebar":
+		return !s.prefs.SidebarHidden, true
+	case "outline":
+		return s.prefs.OutlineVisible, true
+	case "toolbar":
+		return !s.prefs.ToolbarHidden, true
+	case "wordWrap":
+		return s.prefs.NotepadWordWrap, true
+	case "lineNumbers":
+		return s.prefs.NotepadLineNumbers, true
+	}
+	return false, false
 }
 
 func (s *Shell) itemLabel(it command) string {

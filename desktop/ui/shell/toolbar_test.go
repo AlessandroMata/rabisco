@@ -29,6 +29,8 @@ func TestStartupFileOpensItsFolder(t *testing.T) {
 func TestToolbarPopovers(t *testing.T) {
 	path := writeDoc(t, "正文\n")
 	s, tt := newTestShell(t, path)
+	s.prefs.ContentWidthPercent = 60 // distingue o botão de largura (60%) do de zoom (100%)
+	tt.Frame()
 	if err := tt.Click("60%"); err != nil {
 		t.Fatal(err)
 	}

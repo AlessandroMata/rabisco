@@ -1,6 +1,8 @@
 package shell
 
 import (
+	"github.com/egoist/mygo/ui"
+	"nomo/desktop/ui/themes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -108,5 +110,91 @@ func TestSidebarCloseButton(t *testing.T) {
 	tt.Frame()
 	if !s.prefs.SidebarHidden {
 		t.Fatal("barra lateral continua aberta")
+	}
+}
+
+// TestOutlineCloseAndViewToggles: o X fecha a estrutura do documento; o menu Exibir mostra o estado das opções.
+func TestOutlineCloseAndViewToggles(t *testing.T) {
+	s, tt := newTestShell(t, writeDoc(t, "# A\n\n## B\n"))
+	s.prefs.OutlineVisible = true
+	tt.Frame()
+	if err := tt.Click(s.tr("hideOutline")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if s.prefs.OutlineVisible {
+		t.Fatal("estrutura continua aberta")
+	}
+	if on, ok := s.viewToggle("outline"); !ok || on {
+		t.Fatalf("viewToggle outline = %v %v", on, ok)
+	}
+	s.runCommand(command{id: "outline", run: func(s *Shell) { s.toggleOutline() }})
+	if on, _ := s.viewToggle("outline"); !on {
+		t.Fatal("comando não reabriu a estrutura")
+	}
+}
+
+// TestThemeDefaultsCarbonAndCustomColors: abre seguindo o tema do sistema; "Escuro carbono" liga escuro + Carbono
+// (cinza, não preto) também na janela; cor do texto/fundo personalizada vale no documento e no editor de texto.
+func TestThemeDefaultsCarbonAndCustomColors(t *testing.T) {
+	if d := defaultPrefs(); d.ThemeMode != "system" {
+		t.Fatalf("tema padrão = %q", d.ThemeMode)
+	}
+	p := filepath.Join(t.TempDir(), "n.txt")
+	_ = os.WriteFile(p, []byte("x\n"), 0o644)
+	s, tt := newTestShell(t, p)
+	s.useCarbon()
+	tt.Frame()
+	if s.prefs.ThemeMode != "dark" || s.currentTheme().ID != themes.CarbonThemeID {
+		t.Fatal("Carbono não ligado")
+	}
+	if bg := s.ch.content; bg != ui.Hex("#1F2023") || s.ch.sidebar != ui.Hex("#232528") {
+		t.Fatalf("janela não está em carbono: content=%v sidebar=%v", bg, s.ch.sidebar)
+	}
+	s.prefs.CustomTextColor, s.prefs.CustomBackgroundColor = "#FFCC00", "#102030"
+	tt.Frame()
+	if s.docFg != ui.Hex("#FFCC00") || s.docBg != ui.Hex("#102030") {
+		t.Fatalf("cores personalizadas: fg=%v bg=%v", s.docFg, s.docBg)
+	}
+	if st := s.tabs[0].Source(); st.Theme == nil || st.Theme.Text != ui.Hex("#FFCC00") {
+		t.Fatal("editor de texto sem a cor personalizada")
+	}
+}
+
+// TestURLAtFindsBareLinks: URL solta sob o cursor (com www. virando https e sem pontuação final).
+func TestURLAtFindsBareLinks(t *testing.T) {
+	text := "veja https://exemplo.com/a?b=1. e www.site.com.br, fim\nmailto:x@y.z"
+	cases := map[int]string{6: "https://exemplo.com/a?b=1", 40: "https://www.site.com.br", 2: "", len(text) - 2: "mailto:x@y.z"}
+	for off, want := range cases {
+		if got := urlAt(text, off); got != want {
+			t.Errorf("urlAt(%d) = %q, want %q", off, got, want)
+		}
+	}
+}
+
+// TestNewTabButtonAndCloseAsksToSave: botão "Nova aba" cria aba; fechar aba com alteração pergunta antes.
+func TestNewTabButtonAndCloseAsksToSave(t *testing.T) {
+	s, tt := newTestShell(t, writeDoc(t, "a\n"))
+	if err := tt.Click(s.tr("newTab")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(s.tabs) != 2 {
+		t.Fatalf("abas = %d", len(s.tabs))
+	}
+	s.tabs[0].Ed.SetSource("alterado\n")
+	s.requestClose([]int{s.tabs[0].ID}, false)
+	if !s.confirmOpen || len(s.tabs) != 2 {
+		t.Fatal("fechar aba alterada não perguntou se quer salvar")
+	}
+}
+
+// TestTerminalGreenTheme: "Terminal verde" deixa o texto verde sobre fundo escuro, também na janela.
+func TestTerminalGreenTheme(t *testing.T) {
+	s, tt := newTestShell(t, writeDoc(t, "a\n"))
+	s.useTerminal()
+	tt.Frame()
+	if s.docFg != ui.Hex("#33FF66") || s.docBg != ui.Hex("#121412") || s.ch.sidebar != ui.Hex("#161916") {
+		t.Fatalf("fg=%v bg=%v sidebar=%v", s.docFg, s.docBg, s.ch.sidebar)
 	}
 }

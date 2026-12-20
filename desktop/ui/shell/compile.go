@@ -468,6 +468,7 @@ func (s *Shell) sourceEditor(c *ui.Context, t *Tab) ui.Element {
 	if t.afterSourceInput != nil {
 		t.afterSourceInput()
 	}
+	s.sourceTheme(st)
 	el := editor.View(c, st).FillHeight().WidthPercent(float32(s.documentWidth(t)))
 	if p := s.scholarForTab(t); p != nil && t == s.activeTab() {
 		s.scholarSourceQuoteGesture(c, p, el)

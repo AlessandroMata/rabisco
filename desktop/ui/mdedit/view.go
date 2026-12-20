@@ -212,6 +212,9 @@ type Editor struct {
 	OnImageOpen func(src string)
 	// OnLinkOpen handles Ctrl/Cmd-click in the semantic editor.
 	OnLinkOpen func(ui.Services, string)
+	// LinkFallback, quando definido, acha um link fora da sintaxe Markdown (URL solta) na posição pos para o
+	// Ctrl/Cmd+clique.
+	LinkFallback func(pos int) string
 	// OnManuscriptObject opens the inspector for a clicked rendered figure or table.
 	OnManuscriptObject func(at int) bool
 

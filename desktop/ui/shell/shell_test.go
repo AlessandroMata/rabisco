@@ -57,7 +57,7 @@ func TestEmptyWorkspaceAndNewDocument(t *testing.T) {
 		t.Fatal("空白工作区缺少提示")
 	}
 	snapshot(t, tt, "empty")
-	if err := tt.Click("Novo Markdown"); err != nil {
+	if err := tt.Click(s.tr("newMarkdown")); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -195,7 +195,7 @@ func TestPrefsNormalizeLikeOriginal(t *testing.T) {
 		config.PutSetting(c, "contentWidthPercent", `"wide"`)
 	})
 	p := loadPrefs(cfg)
-	if p.FontSize != 16 || p.ThemeMode != "system" || p.AutoSaveDelayMs != 2000 || p.ContentWidthPercent != 60 {
+	if p.FontSize != 16 || p.ThemeMode != "system" || p.AutoSaveDelayMs != 2000 || p.ContentWidthPercent != 100 {
 		t.Fatalf("规范化结果 %+v", p)
 	}
 }

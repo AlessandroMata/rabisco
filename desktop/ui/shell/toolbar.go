@@ -262,7 +262,7 @@ func (s *Shell) documentWidth(tab *Tab) float64 {
 // Markdown 对照模式沿用自适应宽度。稿件的宽度按各栏的可用宽度计算。
 func (s *Shell) widthControl(c *ui.Context, tab *Tab) {
 	st := &s.tbar
-	tabID, limit := 0, float64(90)
+	tabID, limit := 0, float64(100)
 	if tab != nil {
 		tabID, limit = tab.ID, 100
 	}

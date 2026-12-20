@@ -46,6 +46,7 @@ func (s *Shell) view(c *ui.Context) {
 	s.applyTheme(c)
 	t := c.Theme()
 	s.ch = s.pf.chrome(t, c.Vibrancy() && !(s.pf.windows && c.Preferences().HighContrast))
+	s.carbonWindow(t.Dark)
 	svc := c.Services()
 	s.svc = &svc
 	tab := s.activeTab()
@@ -130,6 +131,7 @@ func (s *Shell) applyTheme(c *ui.Context) {
 		dark = true
 	}
 	theme := s.pf.theme(dark, c.Preferences().Accent)
+	s.carbonChrome(theme, dark)
 	if selected := s.currentTheme(); !s.pf.windows && selected.ID == themes.DefaultThemeID {
 		tokens := selected.Tokens(dark)
 		accent := tokens("accent")
@@ -456,6 +458,10 @@ func (s *Shell) desktopTabs(c *ui.Context) {
 			if p != nil {
 				s.scholarReferenceTabItems(c.Key("reader-tabs"), p)
 			}
+			// Área vazia da barra: duplo clique abre uma nova aba (como no Notepad++).
+			if gap := ui.ButtonBase(c.Key("tab-gap")).Grow(1).MinWidth(24).FillHeight(); gap.DoubleClicked() {
+				s.NewDocument()
+			}
 		})
 		s.tabListButton(c)
 		if tab := s.activeTab(); s.scholarForTab(tab) != nil {
@@ -463,9 +469,7 @@ func (s *Shell) desktopTabs(c *ui.Context) {
 				s.documentTools(c)
 			})
 		} else {
-			if s.toolButton(c, "plus", s.tr("newMarkdown"), false).Clicked() {
-				s.NewDocument()
-			}
+			s.newTabButton(c)
 		}
 	})
 	ui.Box(c).Height(1).FillWidth().Background(s.ch.separator)
@@ -581,6 +585,10 @@ func (s *Shell) closeButton(c *ui.Context, tab *Tab, visible bool) {
 // tabMenu 是标签的右键菜单，对应原版 DocumentTabs 的关闭、关闭其他、关闭右侧、复制路径、在文件夹中显示。
 func (s *Shell) tabMenu(el ui.Element, tab *Tab) {
 	el.ContextMenu(func(m *ui.Menu) {
+		if m.Item(s.tr("newTab")).Shortcut(ui.Cmd, ui.KeyN).Chosen() {
+			s.NewDocument()
+		}
+		m.Separator()
 		s.editorGroupMenu(m, s.workspaceDocumentItem(tab))
 		if s.groups.root == nil {
 			s.comparisonMenu(m, tab)
@@ -961,8 +969,11 @@ func (s *Shell) outline(c *ui.Context, tab *Tab) {
 }
 
 func (s *Shell) outlineContent(c *ui.Context, tab *Tab, navigate func()) {
-	ui.Row(c).Height(sidebarHd).FillWidth().Padding(0, 14).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, s.tr("documentOutline")).FontSize(11).Bold().TextColor(s.ch.muted)
+	ui.Row(c).Height(sidebarHd).FillWidth().Padding(0, 6, 0, 14).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, s.tr("documentOutline")).FontSize(11).Bold().TextColor(s.ch.muted).Grow(1)
+		if navigate == nil && s.toolButton(c, "x", s.tr("hideOutline"), false).Label(s.tr("hideOutline")).Clicked() {
+			s.toggleOutline() // fecha; reabre por Exibir → Estrutura do documento ou Ctrl+Shift+D
+		}
 	})
 	// 虚拟列表：只为可见的标题建元素，万级标题的文档每帧成本与标题数无关。
 	p := s.compile

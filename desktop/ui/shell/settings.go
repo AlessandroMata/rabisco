@@ -252,6 +252,11 @@ func (sw *settingsWindow) page(c *ui.Context) {
 				[]string{"system", "light", "dark"}, []string{s.tr("themeSystem"), s.tr("themeLight"), s.tr("themeDark")})
 			sw.colorTheme(c)
 		})
+		sw.section(c, "documentColors", func() {
+			t := s.currentTheme().Tokens(s.dark) // cor mostrada quando não há personalização
+			sw.colorSetting(c, "customTextColor", "customTextColor", &p.CustomTextColor, t("foreground"))
+			sw.colorSetting(c, "customBackgroundColor", "customBackgroundColor", &p.CustomBackgroundColor, t("documentBackground"))
+		})
 		sw.section(c, "fonts", func() {
 			font := func(v string) (string, bool) {
 				n := normalizeFontFamily(v)

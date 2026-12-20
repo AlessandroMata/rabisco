@@ -96,15 +96,17 @@ func (s *Shell) applyDocumentAppearance(c *ui.Context, tab *Tab) {
 		go s.opts.SetIconTheme(dark)
 	}
 	s.dark = dark
-	tok := t.Tokens(dark)
-	s.ch.content = tok("documentBackground")
+	s.docBg, s.docFg = s.documentColors(t, dark)
+	s.ch.content = s.docBg
 	if s.prefs.UIFontFamily != "" {
 		th := *c.Theme()
 		th.Font = s.prefs.UIFontFamily
 		c.SetTheme(&th)
 	}
 	if tab != nil {
-		tab.Ed.SetColors(editorColors(t, dark, s.prefs.DocumentStyleID == "nomo-classic"), s.prefs.DocumentStyleID == "nomo-classic")
+		colors := editorColors(t, dark, s.prefs.DocumentStyleID == "nomo-classic")
+		colors.Background, colors.Text = s.docBg, s.docFg
+		tab.Ed.SetColors(colors, s.prefs.DocumentStyleID == "nomo-classic")
 		tab.Ed.SetFonts(s.prefs.DocumentFontFamily, s.prefs.MonoFontFamily)
 		dir := ""
 		if tab.Path != "" {

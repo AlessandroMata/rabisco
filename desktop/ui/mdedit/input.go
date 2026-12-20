@@ -723,7 +723,11 @@ func (e *Editor) input(ev ui.InputEvent) bool {
 		}
 		e.cells = nil
 		if ev.Mods&ui.Cmd != 0 && e.OnLinkOpen != nil {
-			if href := e.linkHit(ui.Point{X: ev.X, Y: ev.Y}); href != "" {
+			href := e.linkHit(ui.Point{X: ev.X, Y: ev.Y})
+			if href == "" && e.LinkFallback != nil {
+				href = e.LinkFallback(e.hit(ui.Point{X: ev.X, Y: ev.Y}))
+			}
+			if href != "" {
 				e.OnLinkOpen(e.svc, href)
 				return true
 			}

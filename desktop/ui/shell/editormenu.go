@@ -21,14 +21,11 @@ func (s *Shell) editorView(c *ui.Context, tab *Tab) ui.Element {
 }
 
 func (s *Shell) sourceLinkMenu(c *ui.Context, tab *Tab) {
-	if tab.plain {
-		return
-	}
 	st := tab.Source()
 	svc := c.Services()
+	s.bindSourceLinks(svc, tab)
 	st.ContextMenu = func(m *ui.Menu) {
-		tab.syncFromSource()
-		if href := tab.Ed.LinkDestinationAt(st.Cursor()); href != "" && m.Item(s.tr("openLink")).Chosen() {
+		if href := s.sourceLinkAt(tab, st.Cursor()); href != "" && m.Item(s.tr("openLink")).Chosen() {
 			s.openLink(svc, tab, href)
 		}
 	}

@@ -67,8 +67,9 @@ type Shell struct {
 	finding, replacing   bool
 	query, replaceWith   string
 	matchCase, wholeWord bool
-	useRegex             bool // busca por expressão regular (barra de busca)
-	revealTab            int  // ID da aba a trazer para a vista na barra de abas (rolagem) no próximo quadro
+	useRegex             bool     // busca por expressão regular (barra de busca)
+	docBg, docFg         ui.Color // fundo e texto do documento no quadro atual (tema + cores personalizadas)
+	revealTab            int      // ID da aba a trazer para a vista na barra de abas (rolagem) no próximo quadro
 	match                int
 	matches              [][2]int
 	foundVer             uint64
@@ -478,6 +479,7 @@ func (s *Shell) wirePaste(t *Tab) {
 	t.Ed.PasteData = func(d transfer.Data) bool { return s.pasteData(t, d) }
 	t.Ed.OnImageOpen = func(src string) { s.openImagePreview(t, src) }
 	t.Ed.OnLinkOpen = func(svc ui.Services, href string) { s.openLink(svc, t, href) }
+	t.Ed.LinkFallback = func(pos int) string { return urlAt(t.Doc.Source(), pos) }
 }
 
 // OpenExternal 打开从系统传入的文档（启动参数、Finder 双击、第二实例）：窗口尚未打开文件夹且没有已保存路径或

@@ -2,6 +2,8 @@ package shell
 
 import (
 	"github.com/egoist/mygo/ui"
+
+	"nomo/desktop/ui/themes"
 )
 
 // Extras da barra de abas e de aparência: cor por aba (como "Aplicar cor à aba" do Notepad++), lista de todas as
@@ -67,6 +69,22 @@ func (s *Shell) tabListButton(c *ui.Context) {
 	})
 }
 
+// newTabButton é o botão "+ Nova aba" no fim da barra de abas.
+func (s *Shell) newTabButton(c *ui.Context) {
+	b := ui.ButtonBase(c.Key("new-tab")).Padding(3, 8).Gap(4).Radius(c.Theme().Radius).AlignItems(ui.Center).
+		Tooltip(s.tr("newTab") + " (" + s.shortcutText("new") + ")").Label(s.tr("newTab")).Shrink(0)
+	if b.Hovered() {
+		b.Background(s.ch.hover)
+	}
+	b.Children(func() {
+		ui.Icon(c.Key("new-tab-icon"), s.icon("plus")).FontSize(14).TextColor(s.ch.muted)
+		ui.Text(c.Key("new-tab-text"), s.tr("newTab")).FontSize(12).TextColor(s.ch.muted).SingleLine()
+	})
+	if b.Clicked() {
+		s.NewDocument()
+	}
+}
+
 // themeMenu é o menu rápido de aparência: modo claro/escuro e esquema de cores.
 func (s *Shell) themeMenu(m *ui.Menu) {
 	for _, mode := range []struct{ value, key string }{{"system", "themeSystem"}, {"light", "themeLight"}, {"dark", "themeDark"}} {
@@ -74,6 +92,12 @@ func (s *Shell) themeMenu(m *ui.Menu) {
 			s.prefs.ThemeMode = mode.value
 			s.setPref("themeMode")
 		}
+	}
+	if m.Item(s.tr("carbonDark")).Radio(s.prefs.ThemeMode == "dark" && s.prefs.ColorThemeID == themes.CarbonThemeID).Chosen() {
+		s.useCarbon()
+	}
+	if m.Item(s.tr("terminalGreen")).Radio(s.prefs.ThemeMode == "dark" && s.prefs.ColorThemeID == themes.TerminalThemeID).Chosen() {
+		s.useTerminal()
 	}
 	m.Separator()
 	cur := s.currentTheme()
@@ -86,6 +110,9 @@ func (s *Shell) themeMenu(m *ui.Menu) {
 	m.Separator()
 	if m.Item(s.tr("importUserTheme")).Chosen() {
 		s.importTheme()
+	}
+	if m.Item(s.tr("customTextColorEllipsis")).Chosen() {
+		s.openAppearanceSettings()
 	}
 	if m.Item(s.tr("moreAppearanceOptions")).Chosen() {
 		s.openAppearanceSettings()

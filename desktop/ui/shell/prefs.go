@@ -25,6 +25,8 @@ type Prefs struct {
 	ThemeMode                   string          `json:"themeMode"`
 	NotepadWordWrap             bool            `json:"notepadWordWrap"`
 	NotepadLineNumbers          bool            `json:"notepadLineNumbers"`
+	CustomTextColor             string          `json:"customTextColor"`       // "#RRGGBB"; vazio = cor do tema
+	CustomBackgroundColor       string          `json:"customBackgroundColor"` // "#RRGGBB"; vazio = cor do tema
 	InterfaceLanguage           string          `json:"interfaceLanguage"`
 	EditorMode                  string          `json:"editorMode"`
 	SplitViewLayout             string          `json:"splitViewLayout"`  // 双栏左右：semantic-source（语义在左）或 source-semantic
@@ -109,7 +111,7 @@ type ImageSettings struct {
 
 // defaultShortcuts 与原版 DEFAULT_SHORTCUT_PREFERENCES 一致（Ctrl 在 macOS 上为 Command）；apply-text-color 为原生版新增（应用最近使用的文字颜色）。
 var defaultShortcuts = map[string]string{
-	"new-file": "Ctrl+N", "open-file": "Ctrl+O", "save-file": "Ctrl+S", "export-html": "Ctrl+Shift+E",
+	"new-file": "Ctrl+N", "open-file": "Ctrl+O", "save-file": "Ctrl+S", "export-html": "", /* Ctrl+Shift+E é da barra lateral */
 	"export-pdf": "Ctrl+Shift+P", "toggle-source": "Ctrl+E", "toggle-theme": "Ctrl+Shift+L",
 	"toggle-focus": "Ctrl+Shift+F", "toggle-toolbar": "Ctrl+Shift+B", "toggle-markdown-mini": "Ctrl+Alt+M",
 	"insert-code-block": "Ctrl+Shift+K", "insert-table": "Ctrl+Shift+T", "insert-math-block": "Ctrl+Shift+M",
@@ -122,13 +124,13 @@ func defaultPrefs() Prefs {
 		ThemeMode: "system", InterfaceLanguage: "system", EditorMode: modeSemantic,
 		SplitViewLayout: "semantic-source", SplitLeftPercent: 50,
 		AutoSaveDelayMs: 1000, CreateSnapshotBeforeSave: true, FontSize: 16, LineHeight: 1.75,
-		TypographyEnabled: false /* 原版发布关卡：默认关闭 */, ContentWidthPercent: 60, LargeDocumentLimit: 500_000, DocumentStyleID: "nomo-modern",
+		TypographyEnabled: false /* 原版发布关卡：默认关闭 */, ContentWidthPercent: 100 /* texto ocupa toda a área, como no Notepad++ */, LargeDocumentLimit: 500_000, DocumentStyleID: "nomo-modern",
 		OpenDefaultBehavior: "ask-every-time", FilePreviewEnabled: true, CloseWindowBehavior: "ask-every-time",
 		ExternalFileChangeBehavior: "reload-external", OutlineVisible: true, WritingStatsVisible: true,
 		WritingStatsMetric: "words", DefaultCodeBlockLanguage: "ts", DefaultDiagramType: "flowchart", ZoomPercent: 100, CtrlWheelZoomEnabled: true,
 		OutlineDefaultExpandLevel: 2, CodeBlockLineNumbersVisible: true, CodeBlockIndent: "spaces-2",
 		InlineCodeRenderingEnabled: true, CopyMarkdownSyntaxEnabled: true, RenderMode: "hardware",
-		SoftwareUpdateAutoCheck: true, PDFPaperSize: "A4", PDFOrientation: "portrait", PDFMarginMm: 20, PDFPageNumbers: "none",
+		SoftwareUpdateAutoCheck: false /* releases do projeto original trocariam o app */, PDFPaperSize: "A4", PDFOrientation: "portrait", PDFMarginMm: 20, PDFPageNumbers: "none",
 		ColorThemeID: themes.DefaultThemeID, QuickInsertEnabled: true, QuickInsertTrigger: "/",
 		MarkdownLintRuleSet: "relaxed", ShortcutPreferences: maps.Clone(defaultShortcuts),
 		ImageHandlingSettings: ImageSettings{ImageInsertStrategy: "copy-assets", UploadProvider: "picgo",
@@ -139,7 +141,7 @@ func defaultPrefs() Prefs {
 // prefKeys 列出每个字段的设置键与读写入口（逐键存储，未写过的键保持默认值）。
 func (p *Prefs) fields() map[string]any {
 	return map[string]any{"scholarProjects": &p.ScholarProjects, "scholarACPContextWindows": &p.ScholarACPContextWindows, "zoteroDataDirectory": &p.ZoteroDataDirectory, "disabledProviders": &p.DisabledProviders, "providerSyntax": &p.ProviderSyntax, "providerPreview": &p.ProviderPreview,
-		"themeMode": &p.ThemeMode, "notepadWordWrap": &p.NotepadWordWrap, "notepadLineNumbers": &p.NotepadLineNumbers, "interfaceLanguage": &p.InterfaceLanguage, "editorMode": &p.EditorMode,
+		"themeMode": &p.ThemeMode, "notepadWordWrap": &p.NotepadWordWrap, "notepadLineNumbers": &p.NotepadLineNumbers, "customTextColor": &p.CustomTextColor, "customBackgroundColor": &p.CustomBackgroundColor, "interfaceLanguage": &p.InterfaceLanguage, "editorMode": &p.EditorMode,
 		"splitViewLayout": &p.SplitViewLayout, "splitLeftPercent": &p.SplitLeftPercent,
 		"autoSaveEnabled": &p.AutoSaveEnabled, "autoSaveDelayMs": &p.AutoSaveDelayMs,
 		"createSnapshotBeforeSave": &p.CreateSnapshotBeforeSave, "fontSize": &p.FontSize, "lineHeight": &p.LineHeight,
@@ -198,7 +200,7 @@ func (p *Prefs) normalize() {
 	clampF(&p.AutoSaveDelayMs, 500, 5000, d.AutoSaveDelayMs)
 	clampF(&p.FontSize, 14, 22, d.FontSize)
 	clampF(&p.LineHeight, 1.4, 2.1, d.LineHeight)
-	clampF(&p.ContentWidthPercent, 45, 90, d.ContentWidthPercent)
+	clampF(&p.ContentWidthPercent, 45, 100, d.ContentWidthPercent)
 	clampF(&p.LargeDocumentLimit, 100_000, 1_000_000, d.LargeDocumentLimit)
 	oneOf(&p.DocumentStyleID, d.DocumentStyleID, "nomo-modern", "nomo-classic")
 	if !themeIDPattern.MatchString(p.ColorThemeID) {
