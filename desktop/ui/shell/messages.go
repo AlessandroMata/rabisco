@@ -885,7 +885,7 @@ var msgPtBR = map[string]string{
 	"externalFileModifiedDirty":             "O arquivo foi modificado externamente e o salvamento automático está pausado. Recarregue, use Salvar como ou sobrescreva a versão externa.",
 	"externalLinkOpenFailed":                "Não foi possível abrir o link. Tente novamente mais tarde.",
 	"featureComingSoon":                     "{featureName} chegará em breve",
-	"file":                                  "arquivo",
+	"file":                                  "Arquivo",
 	"fileCopied":                            "Arquivo copiado. Cole-o no seu aplicativo de chat para enviar.",
 	"fileMissing":                           "O arquivo não existe ou foi movido",
 	"filePreviewTab":                        "Aba de visualização de arquivo",
