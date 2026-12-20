@@ -103,7 +103,7 @@ func newCorpusShell(t *testing.T, files ...string) (*Shell, *ui.Tester, func()) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN, Files: files})
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Files: files})
 	posted := make(chan func(), 64)
 	s.post = func(fn func()) { posted <- fn }
 	tt := ui.NewTester(s.view, 1200, 800)

@@ -65,7 +65,7 @@ func applyDockIcon(dark bool) {
 	}
 	// icon 为空时 SetIcon 清除替换，恢复包内图标。
 	if err := mygo.App.Dock.SetIcon(icon); err != nil {
-		applog.Warn("Tray", "设置 Dock 图标失败："+err.Error())
+		applog.Warn("Tray", "Falha ao definir o ícone do Dock: "+err.Error())
 	}
 }
 
@@ -130,7 +130,7 @@ func applyTrayIcon() {
 		return
 	}
 	if err := tray.SetIcon(trayIcon(), false); err != nil {
-		applog.Warn("Tray", "设置 Nomo 托盘图标失败："+err.Error())
+		applog.Warn("Tray", "Falha ao definir o ícone da bandeja do Nomo: "+err.Error())
 	}
 }
 

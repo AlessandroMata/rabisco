@@ -1,42 +1,40 @@
 package shell
 
 import (
+	"embed"
+	"io/fs"
 	"strings"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
-	"nomo/desktop/internal/i18n"
 	"nomo/desktop/ui/icons"
-
-	// 注册 MyGo 系统菜单、对话框、查找栏和编辑菜单的语言包。
-	_ "github.com/egoist/mygo/locales/ja"
-	_ "github.com/egoist/mygo/locales/zh-Hans"
-	_ "github.com/egoist/mygo/locales/zh-Hant"
 )
 
-// tr 返回界面文案。文案表在 messages.go（原由前端文案生成，前端移除后直接维护），
-// 键名与原版 t.xxx() 一致；繁体缺失时回退简体，日文与其余缺失回退英文，再缺失返回键名。
-// 日文（msgJaJP）取自原版的日文文案，原生版新增的文案另行翻译。
-// args 为占位符的名值对，替换 {name}。
-func (s *Shell) tr(key string, args ...string) string {
-	var v string
-	var ok bool
-	switch s.locale {
-	case i18n.ZhCN:
-		v, ok = msgZhCN[key]
-	case i18n.ZhTW:
-		if v, ok = msgZhTW[key]; !ok {
-			v, ok = msgZhCN[key]
-		}
-	case i18n.JaJP:
-		v, ok = msgJaJP[key]
-	default:
-		v, ok = msgEnUS[key]
+// locales/pt-BR.json traduz os textos do próprio MyGo (menus do sistema, diálogos, barra de busca,
+// menu de edição) com chaves "mygo.<chave>".
+//
+//go:embed locales/pt-BR.json
+var mygoLocales embed.FS
+
+func init() {
+	files, err := fs.Sub(mygoLocales, "locales")
+	if err != nil {
+		panic(err)
 	}
+	c, err := i18n.NewCatalog(files, "pt-BR")
+	if err != nil {
+		panic(err)
+	}
+	i18n.Register(c)
+}
+
+// tr retorna o texto da interface (messages.go, somente pt-BR); chave ausente retorna a própria chave.
+// args são pares nome/valor que substituem {nome}.
+func (s *Shell) tr(key string, args ...string) string {
+	v, ok := msgPtBR[key]
 	if !ok {
-		if v, ok = msgEnUS[key]; !ok {
-			v = key
-		}
+		v = key
 	}
 	for i := 0; i+1 < len(args); i += 2 {
 		v = strings.ReplaceAll(v, "{"+args[i]+"}", args[i+1])
@@ -44,5 +42,5 @@ func (s *Shell) tr(key string, args ...string) string {
 	return v
 }
 
-// icon 返回界面图标（见 desktop/ui/icons）。
+// icon retorna o ícone da interface (ver desktop/ui/icons).
 func (s *Shell) icon(name string) *ui.SVG { return icons.Get(name) }

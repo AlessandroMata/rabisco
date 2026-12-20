@@ -67,18 +67,18 @@ func StartACP(ctx context.Context, workspace string, launch ACPOptions) (*ACPCon
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("找不到 codex-acp。请安装 @agentclientprotocol/codex-acp@2.6.0，或设置 NOMO_CODEX_ACP：%w", err)
+		return nil, fmt.Errorf("codex-acp não encontrado. Instale @agentclientprotocol/codex-acp@2.6.0 ou defina NOMO_CODEX_ACP: %w", err)
 	}
 	var args []string
 	exeDir := filepath.Dir(path)
 	if runtime.GOOS == "windows" && strings.EqualFold(filepath.Ext(path), ".cmd") {
 		script := filepath.Join(exeDir, "node_modules", "@agentclientprotocol", "codex-acp", "dist", "index.js")
 		if info, err := os.Stat(script); err != nil || !info.Mode().IsRegular() {
-			return nil, errors.New("无法定位 npm 安装的 Codex ACP 脚本，请设置 NOMO_CODEX_ACP 指向适配器可执行文件")
+			return nil, errors.New("Não foi possível localizar o script do Codex ACP instalado pelo npm; defina NOMO_CODEX_ACP apontando para o executável do adaptador")
 		}
 		path, err = exec.LookPath("node.exe")
 		if err != nil {
-			return nil, fmt.Errorf("找不到 Node.js：%w", err)
+			return nil, fmt.Errorf("Node.js não encontrado: %w", err)
 		}
 		args = []string{script}
 	}
@@ -98,7 +98,7 @@ func StartACP(ctx context.Context, workspace string, launch ACPOptions) (*ACPCon
 	// The application holds the single-instance lock. Fence overlapping jobs
 	// in different windows and reclaim a workspace left by an interrupted run.
 	if _, busy := activeACPWorkspaces.LoadOrStore(dir, struct{}{}); busy {
-		return nil, errors.New("该 ACP 会话正在另一个窗口中运行")
+		return nil, errors.New("Esta sessão ACP já está em execução em outra janela")
 	}
 	started := false
 	defer func() {
@@ -110,7 +110,7 @@ func StartACP(ctx context.Context, workspace string, launch ACPOptions) (*ACPCon
 		return nil, err
 	}
 	if err := os.Mkdir(dir, 0700); err != nil {
-		return nil, fmt.Errorf("无法打开 ACP 工作目录 %s：%w", dir, err)
+		return nil, fmt.Errorf("Não foi possível abrir o diretório de trabalho do ACP %s: %w", dir, err)
 	}
 	mode := "read-only"
 	if launch.Editing {
@@ -164,7 +164,7 @@ func StartACP(ctx context.Context, workspace string, launch ACPOptions) (*ACPCon
 		if err == nil {
 			err = errors.New("agent did not advertise ACP v2 sessions")
 		}
-		return nil, fmt.Errorf("ACP v2 握手失败：%w", err)
+		return nil, fmt.Errorf("Falha no handshake do ACP v2: %w", err)
 	}
 	return client, nil
 }
@@ -232,7 +232,7 @@ func (c *ACPConnection) RunTurn(ctx context.Context, id acp.SessionId, blocks []
 	prompt := c.Info.Capabilities.Session.Prompt
 	for _, block := range blocks {
 		if block.Image != nil && (prompt == nil || prompt.Image == nil) {
-			return false, errors.New("当前 ACP agent 未声明图像输入能力")
+			return false, errors.New("O agente ACP atual não declarou suporte a entrada de imagens")
 		}
 	}
 	c.events.arm()
@@ -255,7 +255,7 @@ func (c *ACPConnection) RunTurn(ctx context.Context, id acp.SessionId, blocks []
 			c.cancelTurn(id)
 			return true, ctx.Err()
 		case <-c.Done():
-			return true, fmt.Errorf("ACP 连接中断：%w", c.Err())
+			return true, fmt.Errorf("Conexão ACP interrompida: %w", c.Err())
 		case idle := <-c.events.idle:
 			if err := acpStopError(idle); err != nil {
 				return true, err
@@ -313,13 +313,13 @@ func acpStopError(idle acp.IdleStateUpdate) error {
 	case idle.Cancelled != nil:
 		return context.Canceled
 	case idle.MaxTokens != nil:
-		return errors.New("ACP 达到输出限制")
+		return errors.New("O ACP atingiu o limite de saída")
 	case idle.MaxTurnRequests != nil:
-		return errors.New("ACP 达到本轮请求次数限制")
+		return errors.New("O ACP atingiu o limite de requisições desta rodada")
 	case idle.Refusal != nil:
-		return errors.New("ACP agent 拒绝了本轮请求")
+		return errors.New("O agente ACP recusou a requisição desta rodada")
 	default:
-		return errors.New("ACP agent 未正常完成本轮")
+		return errors.New("O agente ACP não concluiu a rodada normalmente")
 	}
 }
 
@@ -334,7 +334,7 @@ func (c *ACPConnection) Stage(files map[string]string) error {
 	defer root.Close()
 	for name, body := range files {
 		if !filepath.IsLocal(name) || len(body) > ACPFileLimit {
-			return fmt.Errorf("无效的 ACP 稿件：%q", name)
+			return fmt.Errorf("Manuscrito ACP inválido: %q", name)
 		}
 		if err := root.MkdirAll(filepath.Dir(name), 0700); err != nil {
 			return err
@@ -371,7 +371,7 @@ func (c *ACPConnection) ReadEdits(files map[string]string) (map[string]string, e
 			if readErr != nil {
 				err = readErr
 			} else if after != again {
-				err = fmt.Errorf("ACP 稿件仍在变化，无法审阅：%s", name)
+				err = fmt.Errorf("O manuscrito ACP ainda está mudando e não pode ser revisado: %s", name)
 			}
 		}
 		if err != nil {
@@ -391,7 +391,7 @@ func (c *ACPConnection) ReadEdits(files map[string]string) (map[string]string, e
 			return err
 		}
 		if _, ok := files[name]; !ok {
-			return fmt.Errorf("ACP 创建或移动了文件，无法在稿件审阅中应用：%s", name)
+			return fmt.Errorf("O ACP criou ou moveu arquivos, o que não pode ser aplicado na revisão do manuscrito: %s", name)
 		}
 		return nil
 	})
@@ -401,13 +401,13 @@ func (c *ACPConnection) ReadEdits(files map[string]string) (map[string]string, e
 func readACPManuscript(root *os.Root, name string) (string, error) {
 	info, err := root.Lstat(name)
 	if errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("ACP 移除或移动了稿件：%s", name)
+		return "", fmt.Errorf("O ACP removeu ou moveu o manuscrito: %s", name)
 	}
 	if err != nil {
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("ACP 改动包含无法审阅的文件：%s", name)
+		return "", fmt.Errorf("As alterações do ACP incluem arquivo que não pode ser revisado: %s", name)
 	}
 	f, err := root.Open(name)
 	if err != nil {
@@ -420,7 +420,7 @@ func readACPManuscript(root *os.Root, name string) (string, error) {
 	}
 	after := strings.ReplaceAll(strings.ReplaceAll(string(data), "\r\n", "\n"), "\r", "\n")
 	if len(data) > ACPFileLimit || !utf8.ValidString(after) || strings.ContainsRune(after, 0) {
-		return "", fmt.Errorf("ACP 改动超过文本限制：%s", name)
+		return "", fmt.Errorf("As alterações do ACP excedem o limite de texto: %s", name)
 	}
 	return after, nil
 }

@@ -14,10 +14,10 @@ func TestWindowsIntegrationSettings(t *testing.T) {
 	calls := 0
 	s.opts.Windows = &WindowsIntegration{
 		AssociationStatus: func() (IntegrationStatus, error) {
-			return IntegrationStatus{On: assoc, Message: map[bool]string{true: "已注册", false: "未注册"}[assoc]}, nil
+			return IntegrationStatus{On: assoc, Message: map[bool]string{true: "Registrado", false: "Não registrado"}[assoc]}, nil
 		},
 		SetAssociation:    func(on bool) (string, error) { calls++; assoc = on; return "ok", nil },
-		ContextMenuStatus: func() (IntegrationStatus, error) { return IntegrationStatus{Message: "菜单未注册"}, nil },
+		ContextMenuStatus: func() (IntegrationStatus, error) { return IntegrationStatus{Message: "Menu não registrado"}, nil },
 		SetContextMenu:    func(bool) (string, error) { return "", nil },
 		OpenDefaultApps:   func() error { return nil },
 	}
@@ -33,11 +33,11 @@ func TestWindowsIntegrationSettings(t *testing.T) {
 	}
 	sw := newSettingsWindow(s)
 	sw.cat = "files"
-	tt := ui.NewTester(sw.view, 780, 900)
+	tt := ui.NewTester(sw.view, 780, 1200) // textos em português são mais longos
 	tt.Frame()
 	drain()
 	tt.Frame()
-	if !tt.HasText("未注册") || !tt.HasText("菜单未注册") {
+	if !tt.HasText("Não registrado") || !tt.HasText("Menu não registrado") {
 		t.Fatalf("状态未显示：%v", tt.Texts())
 	}
 	snapshot(t, tt, "settings-windows-integration")
@@ -47,7 +47,7 @@ func TestWindowsIntegrationSettings(t *testing.T) {
 	drain() // 注册结果
 	drain() // 重新读取状态
 	tt.Frame()
-	if calls != 1 || !tt.HasText("已注册") || !tt.HasText(s.tr("unbindMd")) {
+	if calls != 1 || !tt.HasText("Registrado") || !tt.HasText(s.tr("unbindMd")) {
 		t.Fatalf("注册后 calls=%d texts=%v", calls, tt.Texts())
 	}
 }

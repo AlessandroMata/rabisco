@@ -93,16 +93,16 @@ type userVariant struct {
 func ParseUser(src []byte) (*Theme, error) {
 	var f userFile
 	if err := json.Unmarshal(src, &f); err != nil {
-		return nil, fmt.Errorf("主题 JSON 无法解析：%w", err)
+		return nil, fmt.Errorf("não foi possível analisar o JSON do tema: %w", err)
 	}
 	if f.SchemaVersion != 1 {
-		return nil, errors.New("schemaVersion 必须为 1")
+		return nil, errors.New("schemaVersion deve ser 1")
 	}
 	if len(f.ID) > 64 || !userIDPattern.MatchString(f.ID) {
-		return nil, errors.New("id 必须以 user- 开头，只含小写字母、数字和单个连字符，且不超过 64 字符")
+		return nil, errors.New("id deve começar com user-, conter apenas letras minúsculas, dígitos e hifens simples, e ter no máximo 64 caracteres")
 	}
 	if len(f.LocalizedNames) == 0 || len(f.LocalizedNames) > 16 {
-		return nil, errors.New("localizedNames 需要 1-16 个名称")
+		return nil, errors.New("localizedNames requer de 1 a 16 nomes")
 	}
 	baseID := f.BaseThemeID
 	if baseID == "" {
@@ -110,16 +110,16 @@ func ParseUser(src []byte) (*Theme, error) {
 	}
 	base := Find(builtin, baseID)
 	if base.ID != baseID {
-		return nil, fmt.Errorf("baseThemeId 必须是内置主题：%s", baseID)
+		return nil, fmt.Errorf("baseThemeId deve ser um tema embutido: %s", baseID)
 	}
 	t := &Theme{ID: f.ID, Version: or(f.Version, "1.0.0"), Author: or(f.Author, "User"), StyleProfile: or(f.StyleProfile, base.StyleProfile),
 		Names: maps.Clone(f.LocalizedNames)}
 	if !slices.Contains(styleProfiles, t.StyleProfile) {
-		return nil, fmt.Errorf("不支持的主题样式档案：%s", t.StyleProfile)
+		return nil, fmt.Errorf("perfil de estilo de tema não suportado: %s", t.StyleProfile)
 	}
 	for key := range f.Variants {
 		if key != "light" && key != "dark" {
-			return nil, fmt.Errorf("未知变体：variants.%s", key)
+			return nil, fmt.Errorf("variante desconhecida: variants.%s", key)
 		}
 	}
 	for i, scheme := range []string{"light", "dark"} {
@@ -143,11 +143,11 @@ func ParseUser(src []byte) (*Theme, error) {
 func merge(dst, src map[string]string, names []string, path string, lengths map[string]bool) error {
 	for name, value := range src {
 		if !slices.Contains(names, name) {
-			return fmt.Errorf("未知令牌：%s.%s", path, name)
+			return fmt.Errorf("token desconhecido: %s.%s", path, name)
 		}
 		value = strings.TrimSpace(value)
 		if value == "" || unsafePattern.MatchString(value) || unsafeFunction.MatchString(value) || (lengths[name] && !lengthPattern.MatchString(value)) {
-			return fmt.Errorf("主题令牌值非法：%s.%s", path, name)
+			return fmt.Errorf("valor de token de tema inválido: %s.%s", path, name)
 		}
 		dst[name] = value
 	}

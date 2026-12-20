@@ -58,7 +58,7 @@ func (l *Library) add(e Entry) error {
 	size := 640 + len(e.Key) + len(e.Title) + len(e.Author) + len(e.Venue) + len(e.Year) + len(e.DOI) + len(e.Source) + len(e.Abstract) + len(e.URL) + len(e.File) + len(e.Raw) + len(e.ItemType) + len(e.CreatorSummary)
 	if l.disk != nil {
 		if _, duplicate := l.disk.find(e.Key); duplicate {
-			return fmt.Errorf("引用键 %q 重复", e.Key)
+			return fmt.Errorf("Chave de citação %q duplicada", e.Key)
 		}
 		if err := l.disk.append(e); err != nil {
 			return err
@@ -77,7 +77,7 @@ func (l *Library) add(e Entry) error {
 			}
 		}
 		if _, duplicate := l.disk.find(e.Key); duplicate {
-			return fmt.Errorf("引用键 %q 重复", e.Key)
+			return fmt.Errorf("Chave de citação %q duplicada", e.Key)
 		}
 		if err := l.disk.append(e); err != nil {
 			return err
@@ -91,7 +91,7 @@ func (l *Library) add(e Entry) error {
 		l.byKey = make(map[string]int)
 	}
 	if prev, ok := l.byKey[e.Key]; ok {
-		return fmt.Errorf("引用键 %q 重复（%s、%s）", e.Key, l.Entries[prev].Source, e.Source)
+		return fmt.Errorf("Chave de citação %q duplicada (%s, %s)", e.Key, l.Entries[prev].Source, e.Source)
 	}
 	l.byKey[e.Key] = len(l.Entries)
 	l.Entries = append(l.Entries, e)
@@ -254,14 +254,14 @@ func yamlText(n *yaml.Node) string {
 func parseLibrary(name string, data []byte, add func(Entry) error) error {
 	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	if !utf8.Valid(data) {
-		return fmt.Errorf("文献文件需要 UTF-8")
+		return fmt.Errorf("O arquivo de bibliografia precisa estar em UTF-8")
 	}
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".bib", ".biblatex":
 		return parseBib(string(data), add)
 	case ".json":
 		if !bytes.HasPrefix(bytes.TrimSpace(data), []byte{'['}) {
-			return fmt.Errorf("CSL-JSON 需要数组")
+			return fmt.Errorf("CSL-JSON requer um array")
 		}
 		var items []cslItem
 		if err := json.Unmarshal(data, &items); err != nil {
@@ -270,7 +270,7 @@ func parseLibrary(name string, data []byte, add func(Entry) error) error {
 		for _, item := range items {
 			e := item.entry()
 			if e.Key == "" {
-				return fmt.Errorf("CSL 条目缺少 id")
+				return fmt.Errorf("Item CSL sem id")
 			}
 			if err := add(e); err != nil {
 				return err
@@ -286,19 +286,19 @@ func parseLibrary(name string, data []byte, add func(Entry) error) error {
 			return err
 		}
 		if err := dec.Decode(new(yaml.Node)); err == nil {
-			return fmt.Errorf("Hayagriva 需要单个 YAML 文档")
+			return fmt.Errorf("Hayagriva requer um único documento YAML")
 		} else if err != io.EOF {
 			return err
 		}
 		if len(tree.Content) != 1 || tree.Content[0].Kind != yaml.MappingNode {
-			return fmt.Errorf("Hayagriva 需要顶层键值映射")
+			return fmt.Errorf("Hayagriva requer um mapa chave-valor no nível superior")
 		}
 		top := tree.Content[0]
 		for i := 0; i+1 < len(top.Content); i += 2 {
 			e := Entry{Key: top.Content[i].Value}
 			value := top.Content[i+1]
 			if e.Key == "" || value.Kind != yaml.MappingNode {
-				return fmt.Errorf("Hayagriva 条目格式无效：%s", e.Key)
+				return fmt.Errorf("Formato de item Hayagriva inválido: %s", e.Key)
 			}
 			for j := 0; j+1 < len(value.Content); j += 2 {
 				v := yamlText(value.Content[j+1])
@@ -332,7 +332,7 @@ func parseLibrary(name string, data []byte, add func(Entry) error) error {
 			}
 		}
 	default:
-		return fmt.Errorf("不支持的文献文件格式：%s", name)
+		return fmt.Errorf("Formato de arquivo de bibliografia não suportado: %s", name)
 	}
 	return nil
 }
@@ -399,7 +399,7 @@ func (p Project) Append(ctx context.Context, names []string, target string, entr
 	bibliographyWrite.Lock()
 	defer bibliographyWrite.Unlock()
 	if !slices.Contains(names, target) {
-		return "", fmt.Errorf("请选择主文件声明的文献文件")
+		return "", fmt.Errorf("Selecione um arquivo de bibliografia declarado no arquivo principal")
 	}
 	l := new(Library)
 	defer l.Close()
@@ -438,7 +438,7 @@ func (p Project) Append(ctx context.Context, names []string, target string, entr
 	var rawCSL json.RawMessage
 	if len(exported) > 0 {
 		if len(exported) > 128<<10 || !utf8.Valid(exported) {
-			return "", fmt.Errorf("导出记录超过 128 KiB 或编码无效")
+			return "", fmt.Errorf("O registro exportado excede 128 KiB ou tem codificação inválida")
 		}
 		switch ext {
 		case ".bib", ".biblatex":
@@ -447,7 +447,7 @@ func (p Project) Append(ctx context.Context, names []string, target string, entr
 				return "", err
 			}
 			if entry.DOI != "" && item.DOI != "" && NormalizeDOI(entry.DOI) != NormalizeDOI(item.DOI) {
-				return "", fmt.Errorf("Zotero 导出与所选条目的 DOI 不一致")
+				return "", fmt.Errorf("A exportação do Zotero não corresponde ao DOI do item selecionado")
 			}
 			if item.DOI == "" {
 				item.DOI = entry.DOI
@@ -464,7 +464,7 @@ func (p Project) Append(ctx context.Context, names []string, target string, entr
 			}
 			item := c.entry()
 			if item.Title == "" || entry.DOI != "" && item.DOI != "" && NormalizeDOI(entry.DOI) != NormalizeDOI(item.DOI) {
-				return "", fmt.Errorf("Zotero CSL 导出与所选条目不一致")
+				return "", fmt.Errorf("A exportação CSL do Zotero não corresponde ao item selecionado")
 			}
 			item.Key, item.Record = entry.Key, &c
 			entry, rawCSL = item, raw
@@ -494,7 +494,7 @@ func (p Project) Append(ctx context.Context, names []string, target string, entr
 			NormalizeDOI(other.DOI) == doi {
 			return other.Key, nil
 		}
-		return "", fmt.Errorf("引用键 %q 已被占用", entry.Key)
+		return "", fmt.Errorf("A chave de citação %q já está em uso", entry.Key)
 	}
 	path, err := p.Path(target)
 	if err != nil {
@@ -505,7 +505,7 @@ func (p Project) Append(ctx context.Context, names []string, target string, entr
 		return "", err
 	}
 	if !stat.Mode().IsRegular() {
-		return "", fmt.Errorf("文献目标必须是普通文件")
+		return "", fmt.Errorf("O destino da bibliografia deve ser um arquivo comum")
 	}
 	var result []byte
 	switch {
@@ -531,7 +531,7 @@ func (p Project) Append(ctx context.Context, names []string, target string, entr
 		return "", err
 	}
 	if len(result)-len(original) > remaining {
-		return "", fmt.Errorf("追加后项目文献超过 64 MiB")
+		return "", fmt.Errorf("A bibliografia do projeto excederia 64 MiB após a adição")
 	}
 	// Validate the edited representation, including duplicate keys.
 	check := new(Library)
@@ -566,7 +566,7 @@ func (p Project) Append(ctx context.Context, names []string, target string, entr
 			return "", err
 		}
 		if currentPath != base.path || sha256.Sum256(current) != base.hash {
-			return "", fmt.Errorf("文献文件已变化，请刷新后重试：%s", base.name)
+			return "", fmt.Errorf("O arquivo de bibliografia foi alterado; atualize e tente novamente: %s", base.name)
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -587,7 +587,7 @@ func singleCSLItem(raw []byte) (json.RawMessage, error) {
 		return nil, err
 	}
 	if len(items) != 1 {
-		return nil, fmt.Errorf("需要单条 CSL-JSON 记录")
+		return nil, fmt.Errorf("É necessário um único registro CSL-JSON")
 	}
 	return items[0], nil
 }
@@ -595,7 +595,7 @@ func singleCSLItem(raw []byte) (json.RawMessage, error) {
 func appendCSL(original, encoded []byte) ([]byte, error) {
 	end, begin := bytes.LastIndexByte(original, ']'), bytes.IndexByte(original, '[')
 	if begin < 0 || end <= begin {
-		return nil, fmt.Errorf("CSL-JSON 需要数组")
+		return nil, fmt.Errorf("CSL-JSON requer um array")
 	}
 	var out bytes.Buffer
 	out.Write(original[:end])
@@ -626,7 +626,7 @@ func appendEntry(path string, original []byte, e Entry) ([]byte, error) {
 		}
 	}
 	if c.Title == "" {
-		return nil, fmt.Errorf("文献缺少标题")
+		return nil, fmt.Errorf("Referência sem título")
 	}
 	c.ID, _ = json.Marshal(e.Key)
 	switch strings.ToLower(filepath.Ext(path)) {
@@ -691,7 +691,7 @@ func appendEntry(path string, original []byte, e Entry) ([]byte, error) {
 		for _, f := range [][2]string{{"doi", c.DOI}, {"url", c.URL}, {"archiveprefix", c.Archive}, {"eprint", c.ArchiveLocation}} {
 			if f[1] != "" {
 				if strings.ContainsAny(f[1], "{}\\\r\n") {
-					return nil, fmt.Errorf("文献字段 %s 含不支持的字符", f[0])
+					return nil, fmt.Errorf("O campo %s da referência contém caracteres não suportados", f[0])
 				}
 				fmt.Fprintf(&out, "  %s = {%s},\n", f[0], f[1])
 			}
@@ -754,7 +754,7 @@ func appendEntry(path string, original []byte, e Entry) ([]byte, error) {
 		field(indent, "issue", c.Issue)
 		return append(original[:len(original):len(original)], out.String()...), nil
 	}
-	return nil, fmt.Errorf("不支持的文献文件格式：%s", path)
+	return nil, fmt.Errorf("Formato de arquivo de bibliografia não suportado: %s", path)
 }
 
 // ExportBibTeX supplies a clipboard import representation for older Zotero clients.

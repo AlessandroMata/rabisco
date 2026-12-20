@@ -16,7 +16,7 @@ func TestUpdateFlow(t *testing.T) {
 	dir := t.TempDir()
 	cfg, _ := config.Load(filepath.Join(dir, config.FileName))
 	installed := false
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true, Version: "1.0.0",
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true, Version: "1.0.0",
 		CheckUpdate: func() (UpdateInfo, error) {
 			return UpdateInfo{Supported: true, Available: true, Installable: true, Version: "1.1.0", Notes: "- 新功能"}, nil
 		},
@@ -76,7 +76,7 @@ func TestInstalledNotes(t *testing.T) {
 	dir := t.TempDir()
 	cfg, _ := config.Load(filepath.Join(dir, config.FileName))
 	open := func(version string) *Shell {
-		s := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true, Version: version,
+		s := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true, Version: version,
 			ReleaseNotes: func(v string) (string, error) { return "notes " + v, nil }})
 		posted := make(chan func(), 2)
 		s.post = func(fn func()) { posted <- fn }

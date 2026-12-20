@@ -21,7 +21,7 @@ type Project struct {
 // Path resolves project inputs without following a symlink outside the project.
 func (p Project) Path(name string) (string, error) {
 	if !filepath.IsLocal(name) {
-		return "", fmt.Errorf("路径不在项目内：%s", name)
+		return "", fmt.Errorf("O caminho não está dentro do projeto: %s", name)
 	}
 	path := filepath.Join(p.Root, name)
 	root, err := filepath.EvalSymlinks(p.Root)
@@ -41,7 +41,7 @@ func (p Project) Path(name string) (string, error) {
 func Relative(root, path string) (string, error) {
 	name, err := filepath.Rel(root, path)
 	if err != nil || !filepath.IsLocal(name) || name == "." {
-		return "", fmt.Errorf("路径不在项目内：%s", path)
+		return "", fmt.Errorf("O caminho não está dentro do projeto: %s", path)
 	}
 	return name, nil
 }
@@ -52,10 +52,10 @@ func Read(path string, maxBytes int) ([]byte, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("需要普通文件：%s", path)
+		return nil, fmt.Errorf("É necessário um arquivo comum: %s", path)
 	}
 	if info.Size() > int64(maxBytes) {
-		return nil, fmt.Errorf("文件超过字节上限：%s", path)
+		return nil, fmt.Errorf("O arquivo excede o limite de bytes: %s", path)
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -67,7 +67,7 @@ func Read(path string, maxBytes int) ([]byte, error) {
 		return nil, err
 	}
 	if !stat.Mode().IsRegular() {
-		return nil, fmt.Errorf("需要普通文件：%s", path)
+		return nil, fmt.Errorf("É necessário um arquivo comum: %s", path)
 	}
 	return readBounded(f, maxBytes)
 }
@@ -75,7 +75,7 @@ func Read(path string, maxBytes int) ([]byte, error) {
 func readBounded(r io.Reader, maxBytes int) ([]byte, error) {
 	b, err := io.ReadAll(io.LimitReader(r, int64(maxBytes)+1))
 	if err == nil && len(b) > maxBytes {
-		return nil, errors.New("内容超过字节上限")
+		return nil, errors.New("O conteúdo excede o limite de bytes")
 	}
 	return b, err
 }
@@ -125,7 +125,7 @@ func (p Project) Bibliographies(source string) ([]string, error) {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		if name == "" || filepath.IsAbs(name) || filepath.VolumeName(name) != "" {
-			return nil, fmt.Errorf("无法解析文献文件声明：%s", name)
+			return nil, fmt.Errorf("Não foi possível interpretar a declaração do arquivo de bibliografia: %s", name)
 		}
 		path, err := Relative(p.Root, filepath.Join(filepath.Dir(p.Main), filepath.FromSlash(name)))
 		if err != nil {

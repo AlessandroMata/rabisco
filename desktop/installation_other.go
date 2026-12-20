@@ -17,5 +17,5 @@ func currentInstallationKind() (installationKind, error) {
 }
 
 func launchInstallerAndExit(string) error {
-	return errors.New("当前平台不支持应用内安装更新")
+	return errors.New("A plataforma atual não suporta a instalação de atualizações dentro do aplicativo")
 }

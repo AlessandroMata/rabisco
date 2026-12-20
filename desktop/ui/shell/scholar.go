@@ -119,7 +119,7 @@ type scholarCitations struct {
 }
 
 func isManuscript(tab *Tab) bool {
-	if tab == nil {
+	if tab == nil || !academicFeatures {
 		return false
 	}
 	ext := strings.ToLower(filepath.Ext(tab.Path))
@@ -421,7 +421,7 @@ func (s *Shell) loadScholarLibrary(p *scholarState, force bool) {
 		var err error
 		if hasMain {
 			if main.Len() > scholar.IndexBudget {
-				err = fmt.Errorf("主文件超过文献扫描上限")
+				err = fmt.Errorf("O arquivo principal excede o limite de varredura bibliográfica")
 			} else {
 				source = main.String()
 			}
@@ -457,7 +457,7 @@ func (s *Shell) loadScholarLibrary(p *scholarState, force bool) {
 					size = in.snap.Len()
 				}
 				if size > remaining {
-					err = fmt.Errorf("打开的文献缓冲超过 64 MiB 读取上限")
+					err = fmt.Errorf("O buffer bibliográfico aberto excede o limite de leitura de 64 MiB")
 					break
 				}
 				remaining -= size
@@ -1227,3 +1227,7 @@ func (s *Shell) scholarWorkspaceWidthAt(width float32) float32 {
 func (s *Shell) scholarSinglePane(width float32) bool {
 	return width < scholarSinglePaneWidth || s.scholarWorkspaceWidthAt(width) < scholarSplitWidth
 }
+
+// academicFeatures liga o espaço acadêmico (LaTeX/Typst com prévia em PDF, leitor de PDF, Zotero, Scholar). Esta
+// versão é um editor de notas de texto/Markdown: fica desligado. Os testes do modo acadêmico o ligam em TestMain.
+var academicFeatures = false

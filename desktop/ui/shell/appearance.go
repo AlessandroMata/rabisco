@@ -32,7 +32,7 @@ func (s *Shell) loadThemes() {
 	for _, f := range files {
 		t, err := themes.ParseUser([]byte(f.Content))
 		if err != nil || t.ID != f.ID {
-			applog.Warn("Native", "跳过主题文件 "+f.ID)
+			applog.Warn("Native", "Arquivo de tema ignorado: "+f.ID)
 			continue
 		}
 		s.themes = append(s.themes, t)
@@ -147,7 +147,7 @@ func (s *Shell) importTheme() {
 			}
 			t, err := themes.ParseUser([]byte(data))
 			if err != nil {
-				s.status = s.tr("userThemeLoadFailed") + "：" + err.Error()
+				s.status = s.tr("userThemeLoadFailed") + ": " + err.Error()
 				return
 			}
 			if err := config.SaveUserTheme(s.themesDir(), t.ID, data); err != nil {

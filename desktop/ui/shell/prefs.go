@@ -23,6 +23,8 @@ type Prefs struct {
 	ProviderSyntax              bool            `json:"providerSyntax"`
 	ProviderPreview             bool            `json:"providerPreview"`
 	ThemeMode                   string          `json:"themeMode"`
+	NotepadWordWrap             bool            `json:"notepadWordWrap"`
+	NotepadLineNumbers          bool            `json:"notepadLineNumbers"`
 	InterfaceLanguage           string          `json:"interfaceLanguage"`
 	EditorMode                  string          `json:"editorMode"`
 	SplitViewLayout             string          `json:"splitViewLayout"`  // 双栏左右：semantic-source（语义在左）或 source-semantic
@@ -116,7 +118,7 @@ var defaultShortcuts = map[string]string{
 
 // defaultPrefs 与原版 DEFAULT_APP_PREFERENCES 一致。
 func defaultPrefs() Prefs {
-	return Prefs{ProviderSyntax: true, ProviderPreview: true,
+	return Prefs{ProviderSyntax: true, ProviderPreview: true, NotepadWordWrap: true, NotepadLineNumbers: true,
 		ThemeMode: "system", InterfaceLanguage: "system", EditorMode: modeSemantic,
 		SplitViewLayout: "semantic-source", SplitLeftPercent: 50,
 		AutoSaveDelayMs: 1000, CreateSnapshotBeforeSave: true, FontSize: 16, LineHeight: 1.75,
@@ -137,7 +139,7 @@ func defaultPrefs() Prefs {
 // prefKeys 列出每个字段的设置键与读写入口（逐键存储，未写过的键保持默认值）。
 func (p *Prefs) fields() map[string]any {
 	return map[string]any{"scholarProjects": &p.ScholarProjects, "scholarACPContextWindows": &p.ScholarACPContextWindows, "zoteroDataDirectory": &p.ZoteroDataDirectory, "disabledProviders": &p.DisabledProviders, "providerSyntax": &p.ProviderSyntax, "providerPreview": &p.ProviderPreview,
-		"themeMode": &p.ThemeMode, "interfaceLanguage": &p.InterfaceLanguage, "editorMode": &p.EditorMode,
+		"themeMode": &p.ThemeMode, "notepadWordWrap": &p.NotepadWordWrap, "notepadLineNumbers": &p.NotepadLineNumbers, "interfaceLanguage": &p.InterfaceLanguage, "editorMode": &p.EditorMode,
 		"splitViewLayout": &p.SplitViewLayout, "splitLeftPercent": &p.SplitLeftPercent,
 		"autoSaveEnabled": &p.AutoSaveEnabled, "autoSaveDelayMs": &p.AutoSaveDelayMs,
 		"createSnapshotBeforeSave": &p.CreateSnapshotBeforeSave, "fontSize": &p.FontSize, "lineHeight": &p.LineHeight,
@@ -245,7 +247,7 @@ func (p *Prefs) Store(cfg *config.Manager, key string) {
 		return
 	}
 	if err := cfg.Update(func(c *config.AppConfig) { config.PutSetting(c, key, string(raw)) }); err != nil {
-		applog.Warn("Native", "保存设置失败："+err.Error())
+		applog.Warn("Native", "Falha ao salvar as configurações: "+err.Error())
 	}
 }
 

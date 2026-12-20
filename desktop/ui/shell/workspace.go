@@ -15,8 +15,12 @@ import (
 	"nomo/desktop/internal/docfs"
 )
 
-// 工作区恢复：所有窗口的文件夹、标签（含组合标签关系与左栏比例）与活动标签写入设置 nativeWorkspace（主窗口在前），
-// 未保存的文档另写恢复副本到数据目录 drafts/<内容散列>.md。下次无启动参数地启动时恢复全部窗口，带副本的标签载入
+// Restauração do espaço de trabalho: pastas, abas (com título dado pelo usuário, abas combinadas e proporção) e aba
+// ativa de todas as janelas são gravadas no banco SQLite workspace.db (ver workspace_db.go), junto com o texto não
+// salvo de cada aba. Ao sair do aplicativo (ou fechar a última janela) as abas com alterações não são perguntadas:
+// o texto fica no banco e volta na próxima inicialização, como no Notepad++.
+// (Formato antigo: configuração nativeWorkspace + drafts/<hash>.md, lido só para migrar.)
+//下次无启动参数地启动时恢复全部窗口，带副本的标签载入
 // 副本内容（显示为未保存）。副本写入后文件又被外部修改的，逐个询问保留哪个版本（原版 startupDraftConflict）。
 //
 // 写入时机：任一窗口的标签、文件夹或未保存内容变化后防抖 workspaceDelay（大文档更久）在后台写；窗口关闭时同步写：
@@ -26,9 +30,9 @@ import (
 
 const (
 	workspaceKey   = "nativeWorkspace"
-	workspaceDelay = 2 * time.Second
+	workspaceDelay = 1 * time.Second // curto: em pane da máquina perde-se no máximo ~1 s de digitação
 	// workspaceLargeDelay 用于原文超过 1 MiB 的未保存文档，减少大文档反复整篇写盘。
-	workspaceLargeDelay = 8 * time.Second
+	workspaceLargeDelay = 3 * time.Second
 	firstRunSampleKey   = "firstRunSampleDocumentOpened"
 )
 
@@ -49,6 +53,8 @@ type workspaceWindow struct {
 type workspaceTab struct {
 	Path     string `json:"path,omitzero"`
 	Untitled int    `json:"untitled,omitzero"`
+	Title    string `json:"title,omitzero"`
+	Color    int    `json:"color,omitzero"`
 	// Draft 为恢复副本的内容标识（drafts/<Draft>.md）；空表示无未保存修改。Base 为写副本时磁盘文件的修改时间
 	// （毫秒），恢复时与当前修改时间不同即为冲突。
 	Draft string `json:"draft,omitzero"`
@@ -81,12 +87,14 @@ func (s *Shell) saver() *workspaceSaver {
 	return sv
 }
 
-// windowWS 是窗口自己的恢复状态：closing 为开始关闭（确认未保存修改之前）时的标签，nil 表示未在关闭；
+// windowWS 是窗口自己的恢复状态（draft lê o texto de um rascunho durante a restauração）：closing 为开始关闭（确认未保存修改之前）时的标签，nil 表示未在关闭；
 // conflicts 为待询问的副本冲突；pending 为启动时待恢复的其他窗口（只在主窗口上）。
 type windowWS struct {
 	closing   []*Tab
 	conflicts []draftConflict
 	pending   []workspaceWindow
+	draft     func(id string) (string, bool)
+	draftInDB bool // os rascunhos vêm do banco (false = migração do formato antigo: precisam ser inseridos)
 }
 
 // windowSnap 是写入时一个窗口的内容；drafts 为 false 时不写副本（窗口已关闭，未保存的修改已逐个确认）。
@@ -199,6 +207,9 @@ func (s *Shell) workspaceSig() (sig string, large bool) {
 				b = append(b, '>')
 			}
 			b = append(b, t.Path...)
+			b = append(b, '\x00')
+			b = append(b, t.Title...)
+			b = appendUint(b, uint64(t.Color))
 			b = appendUint(b, uint64(t.partner))
 			if t.left {
 				b = appendUint(b, uint64(t.comparePct))
@@ -239,7 +250,7 @@ func (s *Shell) persistWorkspace(background bool) {
 		ww := workspaceWindow{Folder: w.folder}
 		index := map[int]int{} // 标签 ID → 本窗口 Tabs 中的下标
 		for _, t := range w.tabs {
-			e := workspaceTab{Path: t.Path, Untitled: t.Untitled}
+			e := workspaceTab{Path: t.Path, Untitled: t.Untitled, Title: t.Title, Color: t.Color}
 			if t.Path != "" {
 				e.Untitled = 0
 			}
@@ -251,7 +262,7 @@ func (s *Shell) persistWorkspace(background bool) {
 					writes = append(writes, pending{e.Draft, text})
 				}
 			}
-			if e.Path == "" && e.Draft == "" {
+			if e.Path == "" && e.Draft == "" && e.Title == "" {
 				continue
 			}
 			if t == w.active {
@@ -272,34 +283,23 @@ func (s *Shell) persistWorkspace(background bool) {
 			st.Windows = append(st.Windows, ww)
 		}
 	}
-	var stale []string
-	for id := range sv.written {
-		if !keep[id] {
-			stale = append(stale, id)
-		}
-	}
 	sv.written = keep
-	raw, err := json.Marshal(st)
-	if err != nil {
-		return
+	drafts := make(map[string]string, len(writes))
+	for _, w := range writes {
+		drafts[w.id] = w.text
 	}
-	dir, cfg := s.draftsDir(), s.cfg
+	dataDir := s.cfg.DataDir()
 	write := func() {
 		workspaceWrites.Lock()
 		defer workspaceWrites.Unlock()
-		// 先写副本再写状态：状态引用的副本总在磁盘上；旧副本在新状态写入后才删除。
-		for _, w := range writes {
-			if err := config.WriteMarkdownStoreFile(dir, w.id, w.text, "写入恢复副本失败"); err != nil {
-				applog.Warn("Native", err.Error())
-			}
-		}
-		if err := cfg.Update(func(c *config.AppConfig) { config.PutSetting(c, workspaceKey, string(raw)) }); err != nil {
-			applog.Warn("Native", "保存工作区失败："+err.Error())
-			return
-		}
-		for _, id := range stale {
-			if p, err := config.MarkdownStorePath(dir, id); err == nil {
-				_ = os.Remove(p)
+		if err := saveWorkspaceDB(dataDir, st.Windows, drafts); err != nil {
+			applog.Warn("Native", "Falha ao salvar o espaço de trabalho: "+err.Error())
+			// Nada foi gravado: esquece o que achava estar no banco e força nova tentativa no próximo quadro.
+			retry := func() { sv.written, sv.sig = map[string]bool{}, "" }
+			if background && s.post != nil {
+				s.post(retry)
+			} else {
+				retry()
 			}
 		}
 	}
@@ -338,15 +338,39 @@ func (s *Shell) finishWorkspaceClose() {
 	}
 	sv := s.saver()
 	if s.quitting || len(s.liveShells()) <= 1 { // 退出应用，或这是最后一个窗口
-		sv.closed = append(sv.closed, s.snap(tabs, false))
+		sv.closed = append(sv.closed, s.snap(tabs, s.keepDrafts))
 	}
 	s.ws.closing = nil
 	s.closedForWorkspace = true
 	s.persistWorkspace(false)
 }
 
-// readWorkspace 读取上次的工作区（版本 1 按单窗口处理）；没有或无法解析时返回 nil。
-func (s *Shell) readWorkspace() []workspaceWindow {
+// readWorkspace lê o último espaço de trabalho do banco e devolve também o texto dos rascunhos. Enquanto o banco
+// nunca foi gravado, lê o formato antigo (configuração + drafts/*.md) para migrar.
+func (s *Shell) readWorkspace() ([]workspaceWindow, func(id string) (string, bool)) {
+	workspaceWrites.Lock()
+	ws, drafts, saved, err := loadWorkspaceDB(s.cfg.DataDir())
+	workspaceWrites.Unlock()
+	if err != nil {
+		applog.Warn("Native", "Falha ao ler o espaço de trabalho: "+err.Error())
+	}
+	if saved {
+		s.ws.draftInDB = true
+		return ws, func(id string) (string, bool) { text, ok := drafts[id]; return text, ok }
+	}
+	dir := s.draftsDir()
+	return s.readLegacyWorkspace(), func(id string) (string, bool) {
+		text, err := config.ReadMarkdownStoreFile(dir, id, "Falha ao ler a cópia de recuperação")
+		if err != nil {
+			applog.Warn("Native", err.Error())
+			return "", false
+		}
+		return text, true
+	}
+}
+
+// readLegacyWorkspace lê a configuração nativeWorkspace (versão 1 = uma janela); nil se não houver.
+func (s *Shell) readLegacyWorkspace() []workspaceWindow {
 	raw, ok := s.cfg.Setting(workspaceKey)
 	if !ok {
 		return nil
@@ -366,22 +390,24 @@ func (s *Shell) readWorkspace() []workspaceWindow {
 
 // restoreWorkspace 把上次的第一个窗口恢复到 s，其余窗口留到主窗口打开后创建（openPendingWindows），返回是否恢复了标签。
 func (s *Shell) restoreWorkspace() bool {
-	ws := s.readWorkspace()
+	ws, draft := s.readWorkspace()
 	if len(ws) == 0 {
 		return false
 	}
-	s.ws.pending = ws[1:]
+	s.ws.pending, s.ws.draft = ws[1:], draft
 	return s.restoreWindow(ws[0])
 }
 
 // openPendingWindows 打开启动时待恢复的其他窗口（主窗口打开之后调用）。
 func (s *Shell) openPendingWindows() {
-	pending := s.ws.pending
-	s.ws.pending = nil
+	pending, draft := s.ws.pending, s.ws.draft
+	defer func() { s.ws.draftInDB = false }()
+	s.ws.pending, s.ws.draft = nil, nil
 	for _, w := range pending {
 		o := s.opts
 		o.Files, o.Folders, o.Primary = nil, nil, false
 		n := New(o)
+		n.ws.draft, n.ws.draftInDB = draft, s.ws.draftInDB
 		if n.restoreWindow(w) || n.folder != nil {
 			n.Open()
 		}
@@ -396,16 +422,12 @@ func (s *Shell) restoreWindow(w workspaceWindow) bool {
 		}
 	}
 	sv := s.saver()
-	dir := s.draftsDir()
 	byIndex := map[int]*Tab{}
 	for i, e := range w.Tabs {
 		draft, hasDraft := "", false
-		if e.Draft != "" {
-			if text, err := config.ReadMarkdownStoreFile(dir, e.Draft, "读取恢复副本失败"); err == nil {
-				draft, hasDraft = text, true
-				sv.written[e.Draft] = true // 不再引用后由下次写入删除
-			} else {
-				applog.Warn("Native", err.Error())
+		if e.Draft != "" && s.ws.draft != nil {
+			if draft, hasDraft = s.ws.draft(e.Draft); hasDraft && s.ws.draftInDB {
+				sv.written[e.Draft] = true // já está no banco; sai na próxima gravação quando não for mais usado
 			}
 		}
 		var t *Tab
@@ -428,7 +450,7 @@ func (s *Shell) restoreWindow(w workspaceWindow) bool {
 			default:
 				continue
 			}
-		} else if hasDraft {
+		} else if hasDraft || e.Title != "" {
 			t = s.draftTab(draft)
 			if e.Untitled > 0 {
 				t.Untitled = e.Untitled
@@ -437,6 +459,7 @@ func (s *Shell) restoreWindow(w workspaceWindow) bool {
 		} else {
 			continue
 		}
+		t.Title, t.Color = e.Title, e.Color
 		s.wirePaste(t)
 		s.tabs = append(s.tabs, t)
 		byIndex[i] = t

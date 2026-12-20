@@ -24,7 +24,7 @@ func (s *Shell) scholarZoteroDirectory() string {
 
 func readScholarZoteroDirectory(ctx context.Context, dir string) (scholar.Zotero, scholar.ZoteroPage, error) {
 	if dir == "" {
-		return scholar.Zotero{}, scholar.ZoteroPage{}, errors.New("无法定位 Zotero 数据目录")
+		return scholar.Zotero{}, scholar.ZoteroPage{}, errors.New("Não foi possível localizar o diretório de dados do Zotero")
 	}
 	z, err := scholar.OpenZoteroDirectory(dir)
 	if err != nil {

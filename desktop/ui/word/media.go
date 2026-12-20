@@ -84,7 +84,7 @@ func (b *builder) loadImage(src string) ([]byte, error) {
 	}
 	if !filepath.IsAbs(p) {
 		if b.o.BaseDir == "" {
-			return nil, errors.New("未保存文档的相对路径")
+			return nil, errors.New("Caminho relativo de documento não salvo")
 		}
 		p = filepath.Join(b.o.BaseDir, p)
 	}

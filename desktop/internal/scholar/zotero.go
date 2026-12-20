@@ -43,7 +43,7 @@ func (z Zotero) Reconnect(ctx context.Context) (Zotero, error) {
 		return Zotero{}, err
 	}
 	if h.Get("Zotero-API-Version") != "3" {
-		return Zotero{}, fmt.Errorf("Zotero Local API 版本不可用")
+		return Zotero{}, fmt.Errorf("Versão da API local do Zotero indisponível")
 	}
 	id := h.Get("Zotero-Server-ID")
 	if z.ReadOnly() {
@@ -242,7 +242,7 @@ func (z Zotero) search(ctx context.Context, query, collection, tag string, scope
 	path := "/api/users/0"
 	if collection != "" {
 		if !zoteroKey.MatchString(collection) {
-			return page, fmt.Errorf("无效 Zotero 分类键")
+			return page, fmt.Errorf("Chave de coleção do Zotero inválida")
 		}
 		path += "/collections/" + collection
 	}
@@ -396,7 +396,7 @@ func (z Zotero) ExportFor(ctx context.Context, entry Entry, target string) ([]by
 		return nil, errZoteroReadOnly
 	}
 	if !zoteroKey.MatchString(entry.RemoteID) {
-		return nil, fmt.Errorf("无效 Zotero 条目键")
+		return nil, fmt.Errorf("Chave de item do Zotero inválida")
 	}
 	format, translator := "csljson", ""
 	switch strings.ToLower(filepath.Ext(target)) {
@@ -419,10 +419,10 @@ func (z Zotero) ExportFor(ctx context.Context, entry Entry, target string) ([]by
 	}
 	_, raw, err := z.request(ctx, "GET", "/api/users/0/items/"+entry.RemoteID+"?format="+format, nil, "")
 	if err != nil {
-		return nil, fmt.Errorf("Zotero 完整导出失败：%w", err)
+		return nil, fmt.Errorf("Falha na exportação completa do Zotero: %w", err)
 	}
 	if len(raw) == 0 || len(raw) > 128<<10 {
-		return nil, fmt.Errorf("Zotero 导出为空或超过 128 KiB")
+		return nil, fmt.Errorf("A exportação do Zotero está vazia ou excede 128 KiB")
 	}
 	return raw, nil
 }
@@ -479,7 +479,7 @@ type Annotation struct {
 func (z Zotero) Detail(ctx context.Context, key string, start int) (ZoteroDetail, error) {
 	var detail ZoteroDetail
 	if !zoteroKey.MatchString(key) {
-		return detail, fmt.Errorf("无效 Zotero 条目键")
+		return detail, fmt.Errorf("Chave de item do Zotero inválida")
 	}
 	if z.ReadOnly() {
 		return z.diskDetail(ctx, key, start)
@@ -663,7 +663,7 @@ func zoteroNoteText(source string) string {
 
 func (z Zotero) Annotations(ctx context.Context, key string, start int) ([]Annotation, bool, error) {
 	if !zoteroKey.MatchString(key) {
-		return nil, false, fmt.Errorf("无效 Zotero 附件键")
+		return nil, false, fmt.Errorf("Chave de anexo do Zotero inválida")
 	}
 	if z.ReadOnly() {
 		return z.diskAnnotations(ctx, key, start)
@@ -713,7 +713,7 @@ func (z Zotero) Save(ctx context.Context, e Entry) error {
 		return errZoteroReadOnly
 	}
 	if !z.CanWrite() {
-		return fmt.Errorf("该 Zotero 版本没有可用的本地写接口")
+		return fmt.Errorf("Esta versão do Zotero não tem interface local de escrita disponível")
 	}
 	doi := NormalizeDOI(e.DOI)
 	if doi != "" && e.Title != "" {
@@ -727,7 +727,7 @@ func (z Zotero) Save(ctx context.Context, e Entry) error {
 		}
 		for _, item := range items {
 			if NormalizeDOI(item.Data.DOI) == doi {
-				return fmt.Errorf("Zotero 已有相同 DOI")
+				return fmt.Errorf("O Zotero já tem um item com o mesmo DOI")
 			}
 		}
 	}
@@ -757,7 +757,7 @@ func (z Zotero) Save(ctx context.Context, e Entry) error {
 	}
 	fields, err := z.itemFields(ctx, itemType)
 	if err != nil {
-		return fmt.Errorf("读取 Zotero 条目字段失败：%w", err)
+		return fmt.Errorf("Falha ao ler os campos do item do Zotero: %w", err)
 	}
 	allowed := make(map[string]bool, len(fields))
 	for _, field := range fields {

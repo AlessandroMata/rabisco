@@ -265,7 +265,8 @@ func (s *Shell) macTabs(c *ui.Context) {
 						label.Tooltip(tab.Path)
 					}
 					if label.DoubleClicked() {
-						tab.preview = false // 双击标题固定预览标签
+						tab.preview = false   // 双击标题固定预览标签
+						s.beginRenameTab(tab) // como no Notepad++: duplo clique renomeia a aba
 					}
 					if label.Clicked() && !selected {
 						if active && p != nil {
@@ -385,7 +386,8 @@ func (s *Shell) desktopTabs(c *ui.Context) {
 		bar.Background(s.ch.tabBar).Padding(4, 8, 0, 8)
 	}
 	bar.Children(func() {
-		ui.Row(c).Grow(1).MinWidth(0).FillHeight().Gap(2).Clip().AlignItems(ui.Stretch).Children(func() {
+		// A barra rola na horizontal quando as abas não cabem; a aba ativada é trazida para a vista.
+		ui.ScrollHorizontal(c.Key("tab-scroll")).Grow(1).MinWidth(0).FillHeight().Gap(2).AlignItems(ui.Stretch).Children(func() {
 			for _, tab := range s.barTabs() {
 				i := s.findTabIndex(tab.ID)
 				if i < 0 || s.tabHidden(tab) {
@@ -406,8 +408,14 @@ func (s *Shell) desktopTabs(c *ui.Context) {
 					box.Background(s.ch.hover)
 				}
 				s.tabDragTarget(box, tab)
+				if tab.ID == s.revealTab {
+					box.ScrollIntoView()
+					s.revealTab = 0
+				}
+				box.Shrink(0)
 				hovered := box.Hovered()
 				box.Children(func() {
+					s.tabColorMark(ck, tab)
 					label := ui.ButtonBase(ck).Gap(6).Children(func() {
 						ui.Icon(ck, icons.ForFile(tab.Name(s.untitledName))).FontSize(14).TextColor(s.ch.muted)
 						txt := ui.Text(ck, s.tabLabel(tab)).FontSize(12).SingleLine()
@@ -449,6 +457,7 @@ func (s *Shell) desktopTabs(c *ui.Context) {
 				s.scholarReferenceTabItems(c.Key("reader-tabs"), p)
 			}
 		})
+		s.tabListButton(c)
 		if tab := s.activeTab(); s.scholarForTab(tab) != nil {
 			ui.Row(c).FillHeight().Gap(4).AlignItems(ui.Center).Children(func() {
 				s.documentTools(c)
@@ -603,6 +612,20 @@ func (s *Shell) tabMenu(el ui.Element, tab *Tab) {
 			s.moveToNewWindow(tab)
 		}
 		m.Separator()
+		if m.Item(s.tr("renameTab")).Chosen() {
+			s.beginRenameTab(tab)
+		}
+		if tab.Title != "" && m.Item(s.tr("resetTabName")).Chosen() {
+			s.applyTabRename(tab.ID, "")
+		}
+		s.tabColorMenu(m, tab)
+		if m.Item(s.tr("exportTab")).Chosen() {
+			s.exportTab(tab)
+		}
+		if m.Item(s.tr("exportAllTabs")).Chosen() {
+			s.exportAllTabs()
+		}
+		m.Separator()
 		if m.Item(s.tr("copyPath")).Disabled(tab.Path == "").Chosen() {
 			s.copyText(tab.Path)
 		}
@@ -691,6 +714,9 @@ func (s *Shell) sidebar(c *ui.Context, mac bool) {
 			}
 			if s.folder != nil && s.toolButton(c, "refresh-cw", s.tr("refresh"), false).Clicked() {
 				s.folder.refresh()
+			}
+			if !mac && s.toolButton(c, "x", s.tr("closeSidebar"), false).Label(s.tr("closeSidebar")).Clicked() {
+				s.scholarToggleSidebar(c) // fecha a barra lateral; reabre pelo botão de painel ou Ctrl+Shift+E
 			}
 		})
 		ui.Scroll(c).Grow(1).FillWidth().Children(func() {
@@ -851,9 +877,16 @@ func (s *Shell) findBar(c *ui.Context, tab *Tab) {
 		}
 		return
 	}
-	opts := [2]bool{s.matchCase, s.wholeWord}
+	opts := [3]bool{s.matchCase, s.wholeWord, s.useRegex}
 	if v := tab.Doc.Version(); v != s.foundVer || s.query != s.foundQuery || tab.ID != s.foundTab || opts != s.foundOpts {
-		s.matches = tab.Doc.Find(s.query, s.matchCase, s.wholeWord)
+		if s.useRegex {
+			s.matches = nil
+			if re, err := findRegexp(s.query, true, s.matchCase, s.wholeWord); err == nil && s.query != "" {
+				s.matches = regexMatches(re, tab.Doc.Source())
+			}
+		} else {
+			s.matches = tab.Doc.Find(s.query, s.matchCase, s.wholeWord)
+		}
 		s.foundVer, s.foundQuery, s.foundTab, s.foundOpts = v, s.query, tab.ID, opts
 		s.match = clampInt(s.match, 0, max(0, len(s.matches)-1))
 		tab.Ed.SetHighlights(s.matches, s.match)
@@ -867,13 +900,27 @@ func (s *Shell) findBar(c *ui.Context, tab *Tab) {
 	ui.Row(c).FillWidth().Padding(4, 12).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Checkbox(c, &s.matchCase, s.tr("matchCase"))
 		ui.Checkbox(c, &s.wholeWord, s.tr("wholeWord"))
+		ui.Checkbox(c, &s.useRegex, s.tr("regularExpression"))
 		if s.replacing {
 			ui.TextInput(c, &s.replaceWith).Width(220).Placeholder(s.tr("replaceWith"))
+			re, _ := findRegexp(s.query, s.useRegex, s.matchCase, s.wholeWord)
 			if ui.Button(c, s.tr("replace")).Disabled(len(s.matches) == 0).Clicked() && len(s.matches) > 0 {
-				tab.Ed.ReplaceRanges(s.matches[s.match:s.match+1], s.replaceWith)
+				m := s.matches[s.match]
+				repl := s.replaceWith
+				if s.useRegex && re != nil {
+					repl = re.ReplaceAllString(tab.Doc.Source()[m[0]:m[1]], s.replaceWith)
+				}
+				tab.Ed.ReplaceRanges([][2]int{m}, repl)
 			}
 			if ui.Button(c, s.tr("replaceAll")).Disabled(len(s.matches) == 0).Clicked() {
-				tab.Ed.ReplaceRanges(s.matches, s.replaceWith)
+				if s.useRegex && re != nil {
+					tab.replaceText(re.ReplaceAllString(tab.Doc.Source(), s.replaceWith))
+				} else {
+					tab.Ed.ReplaceRanges(s.matches, s.replaceWith)
+				}
+			}
+			if ui.Button(c, s.tr("replaceInAllTabs")).Disabled(s.query == "").Clicked() {
+				s.replaceInAllTabs()
 			}
 		} else if ui.Button(c, s.tr("showReplace")).Clicked() {
 			s.replacing = true
@@ -1040,6 +1087,8 @@ func (s *Shell) statusBar(c *ui.Context, tab *Tab) {
 		if tab.saving {
 			muted(s.tr("settingsSaving"))
 		}
+		s.notepadStatus(c, tab)
+		s.themeButton(c)
 		s.zoomControl(c)
 	})
 }

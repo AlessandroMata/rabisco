@@ -51,10 +51,10 @@ type DeletePayload struct {
 func Import(documentPath, documentFileName, strategy, fileName string, data []byte) (*Asset, error) {
 	documentDir := filepath.Dir(documentPath)
 	if documentPath == "" || documentDir == "" {
-		return nil, errors.New("请先保存 Markdown 文件，再插入本地图片")
+		return nil, errors.New("Salve o arquivo Markdown antes de inserir imagens locais")
 	}
 	if len(data) == 0 {
-		return nil, errors.New("图片内容为空，无法导入")
+		return nil, errors.New("conteúdo da imagem vazio; não é possível importar")
 	}
 	stem := documentStem(documentFileName, documentPath)
 	directory, prefix, err := imageAssetDirectory(documentDir, stem, strategy)
@@ -62,7 +62,7 @@ func Import(documentPath, documentFileName, strategy, fileName string, data []by
 		return nil, err
 	}
 	if err := os.MkdirAll(directory, 0o755); err != nil {
-		return nil, fmt.Errorf("创建图片资源目录失败：%w", err)
+		return nil, fmt.Errorf("falha ao criar o diretório de recursos de imagem: %w", err)
 	}
 	if existing := findImageWithSameContent(directory, data); existing != "" {
 		return &Asset{MarkdownSrc: prefix + existing, AbsolutePath: filepath.Join(directory, existing), Reused: true}, nil
@@ -70,7 +70,7 @@ func Import(documentPath, documentFileName, strategy, fileName string, data []by
 	name := uniqueFileName(directory, sanitizeImageFileName(fileName))
 	target := filepath.Join(directory, name)
 	if err := os.WriteFile(target, data, 0o644); err != nil {
-		return nil, fmt.Errorf("写入图片资源失败：%w", err)
+		return nil, fmt.Errorf("falha ao gravar o recurso de imagem: %w", err)
 	}
 	return &Asset{MarkdownSrc: prefix + name, AbsolutePath: target}, nil
 }
@@ -78,11 +78,11 @@ func Import(documentPath, documentFileName, strategy, fileName string, data []by
 // UploadPicgoCore 调用 PicGo-Core 命令上传图片，返回图片 URL；configPath 为空时用其默认配置。
 func UploadPicgoCore(fileName string, data []byte, command, configPath string) (string, error) {
 	if len(data) == 0 {
-		return "", errors.New("图片内容为空，无法上传")
+		return "", errors.New("conteúdo da imagem vazio; não é possível enviar")
 	}
 	command = strings.TrimSpace(command)
 	if command == "" {
-		return "", errors.New("PicGo-Core 命令不能为空")
+		return "", errors.New("o comando do PicGo-Core não pode estar vazio")
 	}
 	tempPath, err := writeTempImageFile(fileName, data)
 	if err != nil {
@@ -96,13 +96,13 @@ func UploadPicgoCore(fileName string, data []byte, command, configPath string) (
 	stdout, stderr, err := runPicgoCore(picgoUploadTimeout, command, arguments...)
 	if err != nil {
 		if message := strings.TrimSpace(stderr); message != "" {
-			return "", fmt.Errorf("PicGo-Core 上传失败：%s", message)
+			return "", fmt.Errorf("falha no envio pelo PicGo-Core: %s", message)
 		}
-		return "", fmt.Errorf("PicGo-Core 上传失败：%w", err)
+		return "", fmt.Errorf("falha no envio pelo PicGo-Core: %w", err)
 	}
 	uploaded := extractFirstURL(stdout + "\n" + stderr)
 	if uploaded == "" {
-		return "", errors.New("PicGo-Core 上传成功但未返回图片 URL")
+		return "", errors.New("envio pelo PicGo-Core concluído, mas nenhuma URL de imagem foi retornada")
 	}
 	return uploaded, nil
 }
@@ -110,11 +110,11 @@ func UploadPicgoCore(fileName string, data []byte, command, configPath string) (
 // UploadPicgoServer 通过 PicGo Server（如 http://127.0.0.1:36677/upload）上传图片，返回图片 URL。
 func UploadPicgoServer(fileName string, data []byte, serverURL string) (string, error) {
 	if len(data) == 0 {
-		return "", errors.New("图片内容为空，无法上传")
+		return "", errors.New("conteúdo da imagem vazio; não é possível enviar")
 	}
 	serverURL = strings.TrimSpace(serverURL)
 	if serverURL == "" {
-		return "", errors.New("PicGo Server 地址不能为空")
+		return "", errors.New("o endereço do PicGo Server não pode estar vazio")
 	}
 	tempPath, err := writeTempImageFile(fileName, data)
 	if err != nil {
@@ -128,7 +128,7 @@ func UploadPicgoServer(fileName string, data []byte, serverURL string) (string, 
 	}
 	uploaded := parsePicgoServerURL(response)
 	if uploaded == "" {
-		return "", errors.New("PicGo Server 未返回图片 URL")
+		return "", errors.New("o PicGo Server não retornou a URL da imagem")
 	}
 	return uploaded, nil
 }
@@ -138,7 +138,7 @@ func TestConnection(provider, serverURL, command string) (string, error) {
 	switch provider {
 	case "picgo":
 		if strings.TrimSpace(serverURL) == "" {
-			return "", errors.New("PicGo Server 地址不能为空")
+			return "", errors.New("o endereço do PicGo Server não pode estar vazio")
 		}
 		endpoint, err := parseHTTPEndpoint(strings.TrimSpace(serverURL))
 		if err != nil {
@@ -146,24 +146,24 @@ func TestConnection(provider, serverURL, command string) (string, error) {
 		}
 		conn, err := net.DialTimeout("tcp", net.JoinHostPort(endpoint.host, strconv.Itoa(endpoint.port)), 5*time.Second)
 		if err != nil {
-			return "", fmt.Errorf("连接 PicGo Server 失败：%w", err)
+			return "", fmt.Errorf("falha ao conectar ao PicGo Server: %w", err)
 		}
 		conn.Close()
-		return "PicGo Server 可以连接", nil
+		return "PicGo Server acessível", nil
 	case "picgo-core":
 		if strings.TrimSpace(command) == "" {
-			return "", errors.New("PicGo-Core 命令不能为空")
+			return "", errors.New("o comando do PicGo-Core não pode estar vazio")
 		}
 		_, stderr, err := runPicgoCore(picgoVersionTimeout, strings.TrimSpace(command), "--version")
 		if err != nil {
 			if message := strings.TrimSpace(stderr); message != "" {
-				return "", fmt.Errorf("PicGo-Core 测试失败：%s", message)
+				return "", fmt.Errorf("falha no teste do PicGo-Core: %s", message)
 			}
-			return "", fmt.Errorf("PicGo-Core 测试失败：%w", err)
+			return "", fmt.Errorf("falha no teste do PicGo-Core: %w", err)
 		}
-		return "PicGo-Core 命令可以调用", nil
+		return "comando do PicGo-Core pode ser executado", nil
 	}
-	return "", errors.New("未知图片上传方式")
+	return "", errors.New("método de envio de imagem desconhecido")
 }
 
 // imageAssetDirectory 按策略返回图片目录与 Markdown 相对前缀。
@@ -177,7 +177,7 @@ func imageAssetDirectory(documentDir, documentStem, strategy string) (string, st
 		folder := sanitizePathSegment(documentStem) + ".assets"
 		return filepath.Join(documentDir, folder), "./" + folder + "/", nil
 	}
-	return "", "", fmt.Errorf("未知图片资源策略：%s", strategy)
+	return "", "", fmt.Errorf("estratégia de recursos de imagem desconhecida: %s", strategy)
 }
 
 func documentStem(documentFileName, documentPath string) string {
@@ -354,7 +354,7 @@ func Resolve(documentPath *string, src string) *ResolvePayload {
 	exists := err == nil && info.Mode().IsRegular()
 	payload := &ResolvePayload{Src: src, DisplaySrc: absolute, Exists: exists, AbsolutePath: &absolute}
 	if !exists {
-		message := "图片文件不存在"
+		message := "o arquivo de imagem não existe"
 		payload.Error = &message
 	}
 	return payload
@@ -375,11 +375,11 @@ func Delete(documentPath *string, src string) *DeletePayload {
 		return skipped("")
 	}
 	if documentPath == nil {
-		return skipped("缺少文档路径，无法删除图片文件")
+		return skipped("caminho do documento ausente; não é possível excluir o arquivo de imagem")
 	}
 	documentDir := filepath.Dir(*documentPath)
 	if documentDir == "" {
-		return skipped("缺少文档目录，无法删除图片文件")
+		return skipped("diretório do documento ausente; não é possível excluir o arquivo de imagem")
 	}
 	absolute := documentRelativePath(documentDir, local)
 	if !isSupportedImageFile(absolute) {
@@ -392,7 +392,7 @@ func Delete(documentPath *string, src string) *DeletePayload {
 		return skipped(err.Error())
 	}
 	if err := os.Remove(absolute); err != nil {
-		message := "删除图片文件失败：" + err.Error()
+		message := "falha ao excluir o arquivo de imagem: " + err.Error()
 		return &DeletePayload{Src: src, Error: &message}
 	}
 	return &DeletePayload{Src: src, Removed: true}
@@ -401,15 +401,15 @@ func Delete(documentPath *string, src string) *DeletePayload {
 func ensurePathInsideDir(dir, path string) error {
 	realDir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
-		return fmt.Errorf("解析文档目录失败：%w", err)
+		return fmt.Errorf("falha ao resolver o diretório do documento: %w", err)
 	}
 	realPath, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return fmt.Errorf("解析图片路径失败：%w", err)
+		return fmt.Errorf("falha ao resolver o caminho da imagem: %w", err)
 	}
 	rel, err := filepath.Rel(realDir, realPath)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return errors.New("图片路径不在当前文档目录内，已跳过删除")
+		return errors.New("o caminho da imagem não está no diretório do documento atual; exclusão ignorada")
 	}
 	return nil
 }
@@ -424,7 +424,7 @@ func writeTempImageFile(fileName string, data []byte) (string, error) {
 		target = filepath.Join(os.TempDir(), fmt.Sprintf("nomo-image-%d-%d-%s", time.Now().Unix(), index, safe))
 	}
 	if err := os.WriteFile(target, data, 0o644); err != nil {
-		return "", fmt.Errorf("写入临时图片失败：%w", err)
+		return "", fmt.Errorf("falha ao gravar a imagem temporária: %w", err)
 	}
 	return target, nil
 }
@@ -477,13 +477,13 @@ func runPicgoCore(timeout time.Duration, command string, arguments ...string) (s
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
 			// 不返回 stderr：调用方优先显示 stderr，超时说明会被已输出的半截日志盖住。
-			return stdout.String(), "", fmt.Errorf("PicGo-Core 超时（%d 秒）", int(timeout.Seconds()))
+			return stdout.String(), "", fmt.Errorf("tempo esgotado no PicGo-Core (%d s)", int(timeout.Seconds()))
 		}
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
-			return stdout.String(), stderr.String(), fmt.Errorf("退出码：%d", exitErr.ExitCode())
+			return stdout.String(), stderr.String(), fmt.Errorf("código de saída: %d", exitErr.ExitCode())
 		}
-		return stdout.String(), stderr.String(), fmt.Errorf("调用 PicGo-Core 失败：%w", err)
+		return stdout.String(), stderr.String(), fmt.Errorf("falha ao chamar o PicGo-Core: %w", err)
 	}
 	return stdout.String(), stderr.String(), nil
 }
@@ -511,7 +511,7 @@ type httpEndpoint struct {
 func parseHTTPEndpoint(raw string) (httpEndpoint, error) {
 	rest, ok := strings.CutPrefix(raw, "http://")
 	if !ok {
-		return httpEndpoint{}, errors.New("PicGo Server 仅支持 http:// 本机地址")
+		return httpEndpoint{}, errors.New("o PicGo Server só aceita endereços locais http://")
 	}
 	hostPort, path, found := strings.Cut(rest, "/")
 	if !found {
@@ -521,12 +521,12 @@ func parseHTTPEndpoint(raw string) (httpEndpoint, error) {
 	if index := strings.LastIndexByte(hostPort, ':'); index >= 0 {
 		parsed, err := strconv.Atoi(hostPort[index+1:])
 		if err != nil || parsed < 0 || parsed > 65535 {
-			return httpEndpoint{}, errors.New("PicGo Server 端口不可用")
+			return httpEndpoint{}, errors.New("porta do PicGo Server indisponível")
 		}
 		host, port = hostPort[:index], parsed
 	}
 	if host == "" {
-		return httpEndpoint{}, errors.New("PicGo Server 地址缺少主机名")
+		return httpEndpoint{}, errors.New("endereço do PicGo Server sem nome de host")
 	}
 	return httpEndpoint{host: host, port: port, path: "/" + strings.TrimLeft(path, "/")}, nil
 }
@@ -538,25 +538,25 @@ func postJSONToPicgoServer(serverURL string, body []byte) (string, error) {
 	}
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(endpoint.host, strconv.Itoa(endpoint.port)), 10*time.Second)
 	if err != nil {
-		return "", fmt.Errorf("连接 PicGo Server 失败：%w", err)
+		return "", fmt.Errorf("falha ao conectar ao PicGo Server: %w", err)
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(2 * time.Minute))
 	request := fmt.Sprintf("POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n", endpoint.path, endpoint.host, len(body))
 	if _, err := io.WriteString(conn, request); err != nil {
-		return "", fmt.Errorf("请求 PicGo Server 失败：%w", err)
+		return "", fmt.Errorf("falha ao fazer a requisição ao PicGo Server: %w", err)
 	}
 	if _, err := conn.Write(body); err != nil {
-		return "", fmt.Errorf("请求 PicGo Server 失败：%w", err)
+		return "", fmt.Errorf("falha ao fazer a requisição ao PicGo Server: %w", err)
 	}
 	response, err := io.ReadAll(bufio.NewReader(conn))
 	if err != nil {
-		return "", fmt.Errorf("读取 PicGo Server 响应失败：%w", err)
+		return "", fmt.Errorf("falha ao ler a resposta do PicGo Server: %w", err)
 	}
 	text := string(response)
 	statusLine, _, _ := strings.Cut(text, "\n")
 	if !strings.Contains(statusLine, " 200 ") {
-		return "", fmt.Errorf("PicGo Server 返回异常状态：%s", strings.TrimSpace(statusLine))
+		return "", fmt.Errorf("o PicGo Server retornou um status anormal: %s", strings.TrimSpace(statusLine))
 	}
 	_, body2, _ := strings.Cut(text, "\r\n\r\n")
 	return body2, nil

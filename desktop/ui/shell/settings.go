@@ -13,7 +13,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"nomo/desktop/internal/config"
-	"nomo/desktop/internal/i18n"
 	"nomo/desktop/internal/imageasset"
 )
 
@@ -198,8 +197,6 @@ func (sw *settingsWindow) page(c *ui.Context) {
 			sw.toggle(c, "autoSave", "autoSaveEnabled", &p.AutoSaveEnabled)
 			sw.slider(c, "autoSaveDelay", "autoSaveDelayMs", &p.AutoSaveDelayMs, 500, 5000, 100, "%.0f ms", !p.AutoSaveEnabled)
 			sw.toggle(c, "createSnapshotBeforeSave", "createSnapshotBeforeSave", &p.CreateSnapshotBeforeSave)
-			sw.choice(c, "interfaceLanguage", "interfaceLanguage", &p.InterfaceLanguage,
-				[]string{"system", "zh-CN", "zh-TW", "en-US", "ja-JP"}, []string{s.tr("themeSystem"), "简体中文", "繁體中文", "English", "日本語"})
 		})
 	case "editor":
 		sw.section(c, "typesetProviders", func() {
@@ -374,6 +371,9 @@ const (
 
 // section 在 Windows 上用分组标题和独立设置卡片，其他平台用两列表单。
 func (sw *settingsWindow) section(c *ui.Context, title string, fn func()) {
+	if !academicFeatures && (title == "typesetProviders" || title == "pdfExportSettings") {
+		return // modo de notas: sem LaTeX/Typst nem exportação de PDF
+	}
 	if sw.s.pf.windows {
 		ui.Column(c).FillWidth().Gap(4).Children(func() {
 			ui.Text(c, sw.s.tr(title)).FontWeight(600).Margin(0, 0, 4, 0)
@@ -462,11 +462,6 @@ func (sw *settingsWindow) choiceDisabled(c *ui.Context, label, key string, v *st
 				}
 			}
 			sw.s.setPref(key)
-			if key == "interfaceLanguage" {
-				sw.s.locale = i18n.ResolvePreference(*v, sw.s.systemLocale)
-				applyAppLocale(*v)
-				sw.s.installMenu()
-			}
 		}
 		return selectBox
 	})

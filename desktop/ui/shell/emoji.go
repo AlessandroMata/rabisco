@@ -10,7 +10,6 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"nomo/desktop/internal/emoji"
-	"nomo/desktop/internal/i18n"
 	"nomo/desktop/ui/mdedit"
 )
 
@@ -72,7 +71,7 @@ type emojiState struct {
 // unsafeTail 对应原版：链接地址或 HTML 标签尚未闭合时不弹出建议。
 var unsafeTail = regexp.MustCompile(`\]\([^)]*$|<[^>]*$`)
 
-func (s *Shell) chinese() bool { return s.locale == i18n.ZhCN || s.locale == i18n.ZhTW }
+func (s *Shell) chinese() bool { return false }
 
 // ensureEmoji 在后台加载目录（已加载或正在加载时不做任何事）；完成后经 post 回到 UI 线程。
 func (s *Shell) ensureEmoji(retry bool) {

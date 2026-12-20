@@ -6,7 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ncruces/go-sqlite3"
+
 	"nomo/desktop/internal/config"
+	"nomo/desktop/internal/docfs"
 	"nomo/desktop/internal/i18n"
 )
 
@@ -18,14 +21,14 @@ func TestWorkspaceRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, b := writeDoc(t, "# A\n"), writeDoc(t, "# B\n")
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true, Files: []string{a, b}})
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true, Files: []string{a, b}})
 	s.tabs[0].Ed.SetSource("# A edited\n")
 	s.NewDocument()
 	s.activeTab().Ed.SetSource("draft body\n")
 	s.activate(1)
 	s.persistWorkspace(false)
 
-	r := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true})
+	r := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true})
 	if len(r.tabs) != 3 {
 		t.Fatalf("恢复了 %d 个标签，应为 3", len(r.tabs))
 	}
@@ -42,9 +45,62 @@ func TestWorkspaceRestore(t *testing.T) {
 	// 保存后不再引用的副本随下次写入删除。
 	r.tabs[0].markSaved(r.tabs[0].text())
 	r.persistWorkspace(false)
-	p, _ := config.MarkdownStorePath(r.draftsDir(), config.HashText("# A edited\n"))
-	if _, err := os.Stat(p); !os.IsNotExist(err) {
-		t.Fatalf("旧副本未删除：%v", err)
+	if _, drafts, _, _ := loadWorkspaceDB(cfg.DataDir()); len(drafts) != 1 {
+		t.Fatalf("rascunho antigo não removido do banco: %d rascunhos", len(drafts))
+	}
+}
+
+// TestWorkspaceTitleAndQuitKeepsDrafts: título dado à aba e abas não salvas (inclusive nova aba vazia renomeada)
+// voltam após reiniciar; sair do app não pergunta e grava o texto no SQLite.
+func TestWorkspaceTitleAndQuitKeepsDrafts(t *testing.T) {
+	dir := t.TempDir()
+	cfg, _ := config.Load(filepath.Join(dir, config.FileName))
+	a := writeDoc(t, "a\n")
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true, Files: []string{a}})
+	s.tabs[0].Ed.SetSource("a editado\n")
+	s.applyTabRename(s.tabs[0].ID, "Minhas notas")
+	s.NewDocument()
+	s.activeTab().Ed.SetSource("rascunho\n")
+	s.NewDocument()
+	s.applyTabRename(s.activeTab().ID, "Vazia")
+	s.keepDrafts = true // como em requestClose ao sair do app
+	s.beginWorkspaceClose()
+	s.finishWorkspaceClose()
+
+	if _, err := os.Stat(filepath.Join(cfg.DataDir(), workspaceDBName)); err != nil {
+		t.Fatalf("workspace.db não criado: %v", err)
+	}
+	r := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true})
+	if len(r.tabs) != 3 {
+		t.Fatalf("restauradas %d abas, esperado 3", len(r.tabs))
+	}
+	if r.tabs[0].Title != "Minhas notas" || r.tabs[0].text() != "a editado\n" || !r.tabs[0].Dirty() {
+		t.Fatalf("aba 0: title=%q text=%q", r.tabs[0].Title, r.tabs[0].text())
+	}
+	if r.tabs[1].Path != "" || r.tabs[1].text() != "rascunho\n" {
+		t.Fatalf("aba nova não restaurada: %q", r.tabs[1].text())
+	}
+	if r.tabs[2].Title != "Vazia" || r.tabs[2].Name(r.untitledName) != "Vazia" {
+		t.Fatalf("aba vazia renomeada: %q", r.tabs[2].Title)
+	}
+	if b, _ := os.ReadFile(a); string(b) != "a\n" {
+		t.Fatalf("arquivo em disco alterado: %q", b)
+	}
+}
+
+// TestExportTabFileName: nome de exportação usa o título, ganha .md e troca caracteres inválidos; uniquePath não
+// sobrescreve arquivos existentes.
+func TestExportTabFileName(t *testing.T) {
+	s := &Shell{}
+	tab := newTab(1, "", "x", docfs.EncodingUTF8)
+	tab.Title = "Plano: v1/2"
+	if got := s.tabFileName(tab); got != "Plano_ v1_2.md" {
+		t.Fatalf("tabFileName = %q", got)
+	}
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "a.md"), nil, 0o644)
+	if got := uniquePath(dir, "a.md"); got != filepath.Join(dir, "a (2).md") {
+		t.Fatalf("uniquePath = %q", got)
 	}
 }
 
@@ -53,7 +109,7 @@ func TestWorkspaceDraftConflict(t *testing.T) {
 	dir := t.TempDir()
 	cfg, _ := config.Load(filepath.Join(dir, config.FileName))
 	a := writeDoc(t, "disk v1\n")
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true, Files: []string{a}})
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true, Files: []string{a}})
 	s.tabs[0].Ed.SetSource("draft\n")
 	s.persistWorkspace(false)
 	later := time.Now().Add(5 * time.Second)
@@ -62,7 +118,7 @@ func TestWorkspaceDraftConflict(t *testing.T) {
 	}
 	_ = os.Chtimes(a, later, later)
 
-	r := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true})
+	r := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true})
 	if len(r.ws.conflicts) != 1 || r.tabs[0].text() != "disk v2\n" {
 		t.Fatalf("冲突未识别：conflicts=%d text=%q", len(r.ws.conflicts), r.tabs[0].text())
 	}
@@ -77,14 +133,14 @@ func TestWorkspaceCloseDropsDiscarded(t *testing.T) {
 	dir := t.TempDir()
 	cfg, _ := config.Load(filepath.Join(dir, config.FileName))
 	a := writeDoc(t, "a\n")
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true, Files: []string{a}})
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true, Files: []string{a}})
 	s.tabs[0].Ed.SetSource("changed\n")
 	s.NewDocument()
 	s.activeTab().Ed.SetSource("x\n")
 	s.beginWorkspaceClose()
 	s.finishWorkspaceClose()
 
-	r := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true})
+	r := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true})
 	if len(r.tabs) != 1 || r.tabs[0].Dirty() || r.tabs[0].text() != "a\n" {
 		t.Fatalf("关闭后恢复不对：%d 个标签", len(r.tabs))
 	}
@@ -148,8 +204,8 @@ func TestWorkspaceMultiWindowAndGroups(t *testing.T) {
 		return p
 	}
 	a, b, c := path("a.md"), path("b.md"), path("c.md")
-	main := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true, Files: []string{a, b}})
-	other := New(Options{Config: cfg, Locale: i18n.ZhCN, Files: []string{c}})
+	main := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true, Files: []string{a, b}})
+	other := New(Options{Config: cfg, Locale: i18n.PtBR, Files: []string{c}})
 	main.combine(main.tabs[0], main.tabs[1])
 	main.tabs[0].comparePct = 30
 	register(main)
@@ -157,7 +213,7 @@ func TestWorkspaceMultiWindowAndGroups(t *testing.T) {
 	defer func() { unregister(main); unregister(other) }()
 	main.persistWorkspace(false)
 
-	r := New(Options{Config: cfg, Locale: i18n.ZhCN, Primary: true})
+	r := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true})
 	if len(r.tabs) != 2 || len(r.ws.pending) != 1 {
 		t.Fatalf("主窗口 %d 个标签，待恢复窗口 %d 个", len(r.tabs), len(r.ws.pending))
 	}
@@ -165,7 +221,7 @@ func TestWorkspaceMultiWindowAndGroups(t *testing.T) {
 	if !ok || left.Path != a || right.Path != b || left.comparePct != 30 {
 		t.Fatalf("组合标签未恢复：ok=%v", ok)
 	}
-	w2 := New(Options{Config: cfg, Locale: i18n.ZhCN})
+	w2 := New(Options{Config: cfg, Locale: i18n.PtBR})
 	if !w2.restoreWindow(r.ws.pending[0]) || w2.tabs[0].Path != c {
 		t.Fatal("第二个窗口未恢复")
 	}
@@ -173,7 +229,7 @@ func TestWorkspaceMultiWindowAndGroups(t *testing.T) {
 	// 还有主窗口时单独关闭第二个窗口：工作区只剩主窗口。
 	other.finishWorkspaceClose()
 	unregister(other)
-	if ws := main.readWorkspace(); len(ws) != 1 || len(ws[0].Tabs) != 2 {
+	if ws, _ := main.readWorkspace(); len(ws) != 1 || len(ws[0].Tabs) != 2 {
 		t.Fatalf("关闭第二个窗口后工作区 %d 个窗口", len(ws))
 	}
 }
@@ -199,5 +255,45 @@ func TestAdoptTabsAcrossWindows(t *testing.T) {
 	}
 	if to.activeTab() != to.tabs[1] && to.activeTab() != to.tabs[0] {
 		t.Fatal("移入的标签应为活动标签")
+	}
+}
+
+// TestTabColorPersistsAndOldDBMigrates: a cor da aba volta após reiniciar, inclusive num workspace.db criado antes
+// da coluna color existir.
+func TestTabColorPersistsAndOldDBMigrates(t *testing.T) {
+	dir := t.TempDir()
+	cfg, _ := config.Load(filepath.Join(dir, config.FileName))
+	// Banco no formato anterior (sem a coluna color).
+	old, err := sqlite3.Open(filepath.Join(cfg.DataDir(), workspaceDBName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Exec(`CREATE TABLE tabs (win INTEGER NOT NULL, pos INTEGER NOT NULL, path TEXT NOT NULL DEFAULT '',
+		untitled INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL DEFAULT '', draft TEXT NOT NULL DEFAULT '',
+		base INTEGER NOT NULL DEFAULT 0, pair INTEGER NOT NULL DEFAULT 0, pct REAL NOT NULL DEFAULT 0, PRIMARY KEY (win, pos))`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	a := writeDoc(t, "a\n")
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true, Files: []string{a}})
+	s.tabs[0].Color = 3
+	s.persistWorkspace(false)
+	r := New(Options{Config: cfg, Locale: i18n.PtBR, Primary: true})
+	if len(r.tabs) != 1 || r.tabs[0].Color != 3 {
+		t.Fatalf("cor não restaurada: %d abas", len(r.tabs))
+	}
+}
+
+// TestActivateRevealsTab: ativar uma aba pede para rolá-la até a vista na barra de abas.
+func TestActivateRevealsTab(t *testing.T) {
+	s, tt := newTestShell(t, writeDoc(t, "a\n"), writeDoc(t, "b\n"), writeDoc(t, "c\n"))
+	s.activate(0)
+	if s.revealTab != s.tabs[0].ID {
+		t.Fatal("revealTab não marcado")
+	}
+	tt.Frame()
+	if s.revealTab != 0 {
+		t.Fatal("revealTab não consumido pela barra de abas")
 	}
 }

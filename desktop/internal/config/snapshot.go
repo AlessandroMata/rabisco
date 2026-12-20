@@ -35,10 +35,10 @@ func WriteMarkdownStoreFile(dir, id, markdown, errorPrefix string) error {
 		return err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("%s：%w", errorPrefix, err)
+		return fmt.Errorf("%s: %w", errorPrefix, err)
 	}
 	if err := os.WriteFile(path, []byte(markdown), 0o644); err != nil {
-		return fmt.Errorf("%s：%w", errorPrefix, err)
+		return fmt.Errorf("%s: %w", errorPrefix, err)
 	}
 	return nil
 }
@@ -51,7 +51,7 @@ func ReadMarkdownStoreFile(dir, id, errorPrefix string) (string, error) {
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("%s：%w", errorPrefix, err)
+		return "", fmt.Errorf("%s: %w", errorPrefix, err)
 	}
 	return string(content), nil
 }
@@ -61,7 +61,7 @@ func ReadMarkdownStoreFile(dir, id, errorPrefix string) (string, error) {
 func (m *Manager) CreateSnapshot(path, markdown, reason string) error {
 	now := NowTS()
 	contentHash := HashText(markdown)
-	if err := WriteMarkdownStoreFile(filepath.Join(m.DataDir(), SnapshotsDirName), contentHash, markdown, "写入快照正文失败"); err != nil {
+	if err := WriteMarkdownStoreFile(filepath.Join(m.DataDir(), SnapshotsDirName), contentHash, markdown, "Falha ao gravar o conteúdo do snapshot"); err != nil {
 		return err
 	}
 	record := StoredSnapshotRecord{
@@ -89,7 +89,7 @@ func (m *Manager) ListSnapshots(path string) ([]SnapshotRecord, error) {
 	dir := filepath.Join(m.DataDir(), SnapshotsDirName)
 	records := []SnapshotRecord{}
 	for _, item := range stored {
-		markdown, err := ReadMarkdownStoreFile(dir, item.ContentHash, "读取快照正文失败")
+		markdown, err := ReadMarkdownStoreFile(dir, item.ContentHash, "Falha ao ler o conteúdo do snapshot")
 		if err != nil {
 			return nil, err
 		}

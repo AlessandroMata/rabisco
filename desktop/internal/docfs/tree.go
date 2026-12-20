@@ -27,11 +27,11 @@ type FileTreeEntry struct {
 // ListFolderDocuments 列出目录第一层的可打开文档，按名称忽略大小写排序。
 func ListFolderDocuments(path string) ([]FolderFileInfo, error) {
 	if info, err := os.Stat(path); err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("不是一个有效的目录：%s", path)
+		return nil, fmt.Errorf("não é um diretório válido: %s", path)
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
-		return nil, fmt.Errorf("读取目录失败：%w", err)
+		return nil, fmt.Errorf("falha ao ler o diretório: %w", err)
 	}
 	files := []FolderFileInfo{}
 	for _, entry := range entries {
@@ -50,7 +50,7 @@ func ListFolderDocuments(path string) ([]FolderFileInfo, error) {
 // 应用内置忽略规则与 root、dir 两级 .gitignore。rootPath 为空时以 dir 为根。
 func ListFolderChildren(dir, rootPath string) ([]FileTreeEntry, error) {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		return nil, fmt.Errorf("不是一个有效的目录：%s", dir)
+		return nil, fmt.Errorf("não é um diretório válido: %s", dir)
 	}
 	root := rootPath
 	if root == "" {
@@ -70,7 +70,7 @@ type entrySnapshot struct {
 func snapshotDirectory(dir string) ([]entrySnapshot, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, fmt.Errorf("读取目录失败：%w", err)
+		return nil, fmt.Errorf("falha ao ler o diretório: %w", err)
 	}
 	snapshots := make([]entrySnapshot, 0, len(entries))
 	for _, entry := range entries {

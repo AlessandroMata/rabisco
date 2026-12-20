@@ -79,7 +79,7 @@ func zoteroDiskItem(row *sqlite3.Stmt) (zoteroItem, error) {
 func (z Zotero) diskSearch(ctx context.Context, query, collection, tag string, scope ZoteroScope, browse bool, start int) (ZoteroPage, error) {
 	page := ZoteroPage{}
 	if collection != "" && !zoteroKey.MatchString(collection) {
-		return page, fmt.Errorf("无效 Zotero 分类键")
+		return page, fmt.Errorf("Chave de coleção do Zotero inválida")
 	}
 	err := z.withDisk(ctx, func(conn *sqlite3.Conn) error {
 		library, err := z.diskLibraryID(conn)
@@ -171,7 +171,7 @@ func (z Zotero) diskItem(conn *sqlite3.Conn, key string, detail bool) (id int, i
 		return err
 	}, noteLimit, full, library, key)
 	if err == nil && id == 0 {
-		err = fmt.Errorf("找不到 Zotero 条目 %s", key)
+		err = fmt.Errorf("Item do Zotero %s não encontrado", key)
 	}
 	return
 }
@@ -186,7 +186,7 @@ func (z Zotero) diskEntry(ctx context.Context, key string) (Entry, error) {
 		var ok bool
 		entry, ok = z.entry(item)
 		if !ok {
-			return fmt.Errorf("无效 Zotero 条目")
+			return fmt.Errorf("Item do Zotero inválido")
 		}
 		return nil
 	})
@@ -306,7 +306,7 @@ func (z Zotero) diskAttachmentPath(ctx context.Context, key string) (string, err
 	}
 	if name, stored := strings.CutPrefix(path, "storage:"); stored {
 		if !filepath.IsLocal(name) || strings.ContainsAny(name, `/\:`) || name == "." {
-			return "", fmt.Errorf("无效 Zotero 附件路径")
+			return "", fmt.Errorf("Caminho de anexo do Zotero inválido")
 		}
 		root, err := os.OpenRoot(filepath.Join(z.diskDir, "storage"))
 		if err != nil {
@@ -319,7 +319,7 @@ func (z Zotero) diskAttachmentPath(ctx context.Context, key string) (string, err
 			return "", err
 		}
 		if !info.Mode().IsRegular() {
-			return "", fmt.Errorf("Zotero 附件不是普通文件")
+			return "", fmt.Errorf("O anexo do Zotero não é um arquivo comum")
 		}
 		path = filepath.Join(root.Name(), rel)
 	}

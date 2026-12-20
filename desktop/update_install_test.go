@@ -50,7 +50,7 @@ func TestDownloadUpdateVerifiesMD5(t *testing.T) {
 
 	checksums = strings.Repeat("0", 32) + "  " + installerAssetName("9.9.9") + "\n"
 	rememberUpdateCandidate(release, "9.9.9", installationInstaller)
-	if err := downloadUpdate(func(int64, int64) {}); err == nil || !strings.Contains(err.Error(), "校验失败") {
+	if err := downloadUpdate(func(int64, int64) {}); err == nil || !strings.Contains(err.Error(), "falha na verificação") {
 		t.Fatalf("MD5 不符应失败：%v", err)
 	}
 	rememberUpdateCandidate(release, "9.9.9", installationManual)

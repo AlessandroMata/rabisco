@@ -58,17 +58,17 @@ func rememberUpdateCandidate(release *githubRelease, version string, kind instal
 		}
 	}
 	if asset == nil || sums == nil {
-		applog.Warn("Update", "Release 缺少 Windows 安装包或 MD5 校验清单，不提供应用内安装")
+		applog.Warn("Update", "O Release não tem o instalador do Windows ou a lista de verificação MD5; instalação dentro do aplicativo não disponível")
 		return
 	}
-	data, err := fetchWithProxy(sums.URL, "下载 MD5 校验清单失败")
+	data, err := fetchWithProxy(sums.URL, "Falha ao baixar a lista de verificação MD5")
 	if err != nil {
 		applog.Warn("Update", err.Error())
 		return
 	}
 	sum, ok := findMD5ForFile(string(data), asset.Name)
 	if !ok {
-		applog.Warn("Update", "MD5 校验清单中没有 "+asset.Name)
+		applog.Warn("Update", "A lista de verificação MD5 não contém "+asset.Name)
 		return
 	}
 	updateState.mu.Lock()
@@ -99,17 +99,17 @@ func downloadUpdate(progress func(done, total int64)) error {
 	c := updateState.candidate
 	updateState.mu.Unlock()
 	if c == nil {
-		return errors.New("没有可下载的更新")
+		return errors.New("Não há atualização disponível para download")
 	}
 	if !isValidMD5(c.MD5) || filepath.Base(c.AssetName) != c.AssetName {
-		return errors.New("更新信息无效")
+		return errors.New("Informações de atualização inválidas")
 	}
 	dir, err := updateCacheDir()
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("创建更新缓存目录失败：%w", err)
+		return fmt.Errorf("falha ao criar o diretório de cache de atualização: %w", err)
 	}
 	target := filepath.Join(dir, c.AssetName)
 	temp := target + ".download"
@@ -117,7 +117,7 @@ func downloadUpdate(progress func(done, total int64)) error {
 	err = downloadUpdateFrom(c, temp, false, progress)
 	var failure *requestFailure
 	if err != nil && errors.As(err, &failure) && failure.retryable {
-		applog.Warn("Update", "GitHub 直连下载失败，将通过 gh-proxy 重试："+err.Error())
+		applog.Warn("Update", "O download direto do GitHub falhou; tentando novamente via gh-proxy: "+err.Error())
 		_ = os.Remove(temp)
 		err = downloadUpdateFrom(c, temp, true, progress)
 	}
@@ -126,7 +126,7 @@ func downloadUpdate(progress func(done, total int64)) error {
 		return err
 	}
 	if err := os.Rename(temp, target); err != nil {
-		return fmt.Errorf("保存更新安装包失败：%w", err)
+		return fmt.Errorf("falha ao salvar o pacote de instalação da atualização: %w", err)
 	}
 	updateState.mu.Lock()
 	updateState.downloaded = target
@@ -138,7 +138,7 @@ func downloadUpdate(progress func(done, total int64)) error {
 func downloadUpdateFrom(c *updateCandidate, temp string, proxy bool, progress func(done, total int64)) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	response, err := sendUpdateRequest(ctx, c.URL, proxy, "下载更新安装包失败")
+	response, err := sendUpdateRequest(ctx, c.URL, proxy, "Falha ao baixar o pacote de instalação da atualização")
 	if err != nil {
 		return err
 	}
@@ -149,7 +149,7 @@ func downloadUpdateFrom(c *updateCandidate, temp string, proxy bool, progress fu
 	}
 	file, err := os.Create(temp)
 	if err != nil {
-		return fmt.Errorf("创建更新安装包缓存失败：%w", err)
+		return fmt.Errorf("falha ao criar o cache do pacote de instalação da atualização: %w", err)
 	}
 	defer file.Close()
 	hasher := md5.New()
@@ -161,7 +161,7 @@ func downloadUpdateFrom(c *updateCandidate, temp string, proxy bool, progress fu
 		timer.Stop()
 		if n > 0 {
 			if _, err := file.Write(buf[:n]); err != nil {
-				return fmt.Errorf("写入更新安装包缓存失败：%w", err)
+				return fmt.Errorf("falha ao gravar o cache do pacote de instalação da atualização: %w", err)
 			}
 			hasher.Write(buf[:n])
 			done += int64(n)
@@ -171,14 +171,14 @@ func downloadUpdateFrom(c *updateCandidate, temp string, proxy bool, progress fu
 			break
 		}
 		if readErr != nil {
-			return &requestFailure{message: "读取更新安装包失败：" + readErr.Error(), retryable: true}
+			return &requestFailure{message: "Falha ao ler o pacote de instalação da atualização: " + readErr.Error(), retryable: true}
 		}
 	}
 	if err := file.Sync(); err != nil {
-		return fmt.Errorf("写入更新安装包缓存失败：%w", err)
+		return fmt.Errorf("falha ao gravar o cache do pacote de instalação da atualização: %w", err)
 	}
 	if actual := hex.EncodeToString(hasher.Sum(nil)); !strings.EqualFold(actual, c.MD5) {
-		return fmt.Errorf("更新包校验失败：发布清单 MD5 为 %s，下载文件为 %s", c.MD5, actual)
+		return fmt.Errorf("falha na verificação do pacote de atualização: MD5 da lista de publicação é %s, arquivo baixado é %s", c.MD5, actual)
 	}
 	return nil
 }
@@ -189,16 +189,16 @@ func installUpdate() error {
 	path, c := updateState.downloaded, updateState.candidate
 	updateState.mu.Unlock()
 	if path == "" || c == nil {
-		return errors.New("更新尚未下载")
+		return errors.New("A atualização ainda não foi baixada")
 	}
 	actual, err := fileMD5(path)
 	if err != nil {
 		return err
 	}
 	if !strings.EqualFold(actual, c.MD5) {
-		return fmt.Errorf("更新包校验失败：发布清单 MD5 为 %s，安装文件为 %s", c.MD5, actual)
+		return fmt.Errorf("falha na verificação do pacote de atualização: MD5 da lista de publicação é %s, arquivo de instalação é %s", c.MD5, actual)
 	}
-	applog.Info("Update", "启动更新安装器："+c.Version)
+	applog.Info("Update", "Iniciando o instalador da atualização: "+c.Version)
 	return launchInstallerAndExit(path)
 }
 
@@ -214,7 +214,7 @@ func releaseNotes(version string) (string, error) {
 func updateCacheDir() (string, error) {
 	cache, err := os.UserCacheDir()
 	if err != nil {
-		return "", fmt.Errorf("获取更新缓存目录失败：%w", err)
+		return "", fmt.Errorf("falha ao obter o diretório de cache de atualização: %w", err)
 	}
 	return filepath.Join(cache, appDataIdentifier, "updates"), nil
 }
@@ -222,12 +222,12 @@ func updateCacheDir() (string, error) {
 func fileMD5(path string) (string, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		return "", fmt.Errorf("读取更新安装包失败：%w", err)
+		return "", fmt.Errorf("falha ao ler o pacote de instalação da atualização: %w", err)
 	}
 	defer file.Close()
 	hasher := md5.New()
 	if _, err := io.Copy(hasher, file); err != nil {
-		return "", fmt.Errorf("读取更新安装包失败：%w", err)
+		return "", fmt.Errorf("falha ao ler o pacote de instalação da atualização: %w", err)
 	}
 	return hex.EncodeToString(hasher.Sum(nil)), nil
 }

@@ -73,11 +73,11 @@ func (p *bibParser) group(close byte) (string, error) {
 		case '}':
 			depth--
 			if depth < 0 {
-				return "", fmt.Errorf("BibTeX 括号不匹配（字节 %d）", p.at)
+				return "", fmt.Errorf("parênteses do BibTeX não correspondem (byte %d)", p.at)
 			}
 		}
 	}
-	return "", fmt.Errorf("BibTeX 值未闭合（字节 %d）", start)
+	return "", fmt.Errorf("valor do BibTeX não foi fechado (byte %d)", start)
 }
 
 func (p *bibParser) value() (string, error) {
@@ -93,7 +93,7 @@ func (p *bibParser) value() (string, error) {
 		default:
 			part = p.word()
 			if part == "" {
-				return "", fmt.Errorf("缺少 BibTeX 值（字节 %d）", p.at)
+				return "", fmt.Errorf("valor do BibTeX ausente (byte %d)", p.at)
 			}
 			if value, ok := p.macros[strings.ToLower(part)]; ok {
 				part = value
@@ -103,7 +103,7 @@ func (p *bibParser) value() (string, error) {
 			return "", err
 		}
 		if len(part)+out.Len() > 128<<10 {
-			return "", fmt.Errorf("BibTeX 字段超过 128 KiB")
+			return "", fmt.Errorf("campo do BibTeX excede 128 KiB")
 		}
 		out.WriteString(part)
 		if !p.take('#') {
@@ -121,13 +121,13 @@ func exportedBibEntry(raw []byte) (Entry, error) {
 	seen := false
 	err := scanBib(strings.TrimPrefix(string(raw), "\ufeff"), func(e Entry) error {
 		if seen || !keyPattern.MatchString(e.Key) || e.Title == "" {
-			return fmt.Errorf("需要一条具有有效引用键和标题的 BibTeX 记录")
+			return fmt.Errorf("é necessário um registro BibTeX com chave de citação e título válidos")
 		}
 		item, seen = e, true
 		return nil
 	}, true)
 	if err == nil && !seen {
-		err = fmt.Errorf("导出结果没有 BibTeX 记录")
+		err = fmt.Errorf("o resultado exportado não contém registros BibTeX")
 	}
 	return item, err
 }
@@ -175,24 +175,24 @@ func scanBibWithMacros(source string, add func(Entry) error, standalone bool, ma
 			continue
 		case "preamble":
 			if standalone {
-				return fmt.Errorf("导出条目包含独立 BibTeX 导言")
+				return fmt.Errorf("a entrada exportada contém um preâmbulo BibTeX independente")
 			}
 			if _, err := p.value(); err != nil {
 				return err
 			}
 			if !p.take(close) {
-				return fmt.Errorf("BibTeX 导言未闭合（字节 %d）", p.at)
+				return fmt.Errorf("preâmbulo do BibTeX não foi fechado (byte %d)", p.at)
 			}
 			continue
 		}
 		if standalone && kind == "string" {
-			return fmt.Errorf("导出条目包含独立 BibTeX 字符串定义")
+			return fmt.Errorf("a entrada exportada contém uma definição de string BibTeX independente")
 		}
 		var e Entry
 		if kind != "string" {
 			e.Key = p.word()
 			if e.Key == "" || (!p.take(',') && !p.take(close)) {
-				return fmt.Errorf("无效 BibTeX 键（字节 %d）", p.at)
+				return fmt.Errorf("chave BibTeX inválida (byte %d)", p.at)
 			}
 			if source[p.at-1] == close {
 				if err := add(e); err != nil {
@@ -204,7 +204,7 @@ func scanBibWithMacros(source string, add func(Entry) error, standalone bool, ma
 		for !p.take(close) {
 			field := strings.ToLower(p.word())
 			if field == "" || !p.take('=') {
-				return fmt.Errorf("无效 BibTeX 字段（字节 %d）", p.at)
+				return fmt.Errorf("campo BibTeX inválido (byte %d)", p.at)
 			}
 			value, err := p.value()
 			if err != nil {
@@ -213,7 +213,7 @@ func scanBibWithMacros(source string, add func(Entry) error, standalone bool, ma
 			if kind == "string" {
 				macroBytes += len(field) + len(value)
 				if macroBytes > 1<<20 {
-					return fmt.Errorf("BibTeX 宏超过 1 MiB")
+					return fmt.Errorf("macro do BibTeX excede 1 MiB")
 				}
 				p.macros[field] = value
 			} else {
@@ -246,7 +246,7 @@ func scanBibWithMacros(source string, add func(Entry) error, standalone bool, ma
 				break
 			}
 			if !p.take(',') {
-				return fmt.Errorf("BibTeX 缺少逗号（字节 %d）", p.at)
+				return fmt.Errorf("vírgula ausente no BibTeX (byte %d)", p.at)
 			}
 		}
 		if kind != "string" {

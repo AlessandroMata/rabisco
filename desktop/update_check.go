@@ -69,17 +69,17 @@ func checkSoftwareUpdate() (*softwareUpdateCheck, error) {
 	current := appVersion()
 	result := &softwareUpdateCheck{CurrentVersion: current, InstallationKind: kind}
 	if kind == installationStore || kind == installationUnsupported {
-		applog.Info("Update", "当前安装形态不由应用检查更新："+string(kind))
+		applog.Info("Update", "A forma de instalação atual não verifica atualizações pelo aplicativo: "+string(kind))
 		return result, nil
 	}
-	applog.Info("Update", "开始检查软件更新，当前版本："+current)
+	applog.Info("Update", "Iniciando verificação de atualizações do software, versão atual: "+current)
 	release, _, err := fetchLatestGithubRelease()
 	if err != nil {
 		return nil, err
 	}
 	version := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(release.TagName), "v"))
 	if version == "" {
-		return nil, errors.New("GitHub Release 缺少有效版本号。")
+		return nil, errors.New("O GitHub Release não tem um número de versão válido.")
 	}
 	newer, err := isReleaseNewer(current, version)
 	if err != nil {
@@ -131,7 +131,7 @@ func updateRequestURL(original string, proxy bool) (string, error) {
 	if proxied, ok := githubProxyURL(original); ok {
 		return proxied, nil
 	}
-	return "", &requestFailure{message: "该更新地址不属于允许通过 gh-proxy 访问的 Nomo GitHub 地址。"}
+	return "", &requestFailure{message: "Este endereço de atualização não é um endereço do GitHub do Nomo que possa ser acessado via gh-proxy."}
 }
 
 // githubProxyURL 只允许本仓库的 Release API 与下载地址经代理访问。
@@ -156,16 +156,16 @@ func sendUpdateRequest(ctx context.Context, original string, proxy bool, context
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {
-		return nil, &requestFailure{message: context + "：" + err.Error()}
+		return nil, &requestFailure{message: context + ": " + err.Error()}
 	}
 	request.Header.Set("User-Agent", "Nomo software updater")
 	response, err := updateHTTPClient.Do(request)
 	if err != nil {
-		return nil, &requestFailure{message: context + "：" + err.Error(), retryable: true}
+		return nil, &requestFailure{message: context + ": " + err.Error(), retryable: true}
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		response.Body.Close()
-		return nil, &requestFailure{message: fmt.Sprintf("%s：HTTP %s", context, response.Status), retryable: isRetryableStatus(response.StatusCode)}
+		return nil, &requestFailure{message: fmt.Sprintf("%s: HTTP %s", context, response.Status), retryable: isRetryableStatus(response.StatusCode)}
 	}
 	return response, nil
 }
@@ -180,7 +180,7 @@ func fetchSmall(original string, proxy bool, context string) ([]byte, error) {
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
 	if err != nil {
-		return nil, &requestFailure{message: context + "：" + err.Error(), retryable: true}
+		return nil, &requestFailure{message: context + ": " + err.Error(), retryable: true}
 	}
 	return data, nil
 }
@@ -197,13 +197,13 @@ func fetchLatestGithubRelease() (*githubRelease, bool, error) {
 // fetchGithubRelease 读取 api 指向的 Release，直连失败（可重试错误）时经 gh-proxy 重试。
 func fetchGithubRelease(api string) (*githubRelease, bool, error) {
 	fetch := func(proxy bool) (*githubRelease, error) {
-		data, err := fetchSmall(api, proxy, "请求 GitHub Release 失败")
+		data, err := fetchSmall(api, proxy, "Falha ao solicitar o GitHub Release")
 		if err != nil {
 			return nil, err
 		}
 		var release githubRelease
 		if err := json.Unmarshal(data, &release); err != nil {
-			return nil, &requestFailure{message: "解析 GitHub Release 更新信息失败：" + err.Error()}
+			return nil, &requestFailure{message: "Falha ao analisar as informações de atualização do GitHub Release: " + err.Error()}
 		}
 		return &release, nil
 	}
@@ -213,16 +213,16 @@ func fetchGithubRelease(api string) (*githubRelease, bool, error) {
 	}
 	var failure *requestFailure
 	if errors.As(err, &failure) && failure.retryable {
-		applog.Warn("Update", "GitHub 直连 Release 请求失败，将通过 gh-proxy 重试："+err.Error())
+		applog.Warn("Update", "A solicitação direta do Release ao GitHub falhou; tentando novamente via gh-proxy: "+err.Error())
 		release, proxyErr := fetch(true)
 		if proxyErr == nil {
 			return release, true, nil
 		}
-		message := fmt.Sprintf("检查 GitHub Release 更新失败：GitHub 直连失败（%s）；gh-proxy 失败（%s）", err, proxyErr)
+		message := fmt.Sprintf("Falha ao verificar atualizações do GitHub Release: conexão direta ao GitHub falhou (%s); gh-proxy falhou (%s)", err, proxyErr)
 		applog.Error("Update", message)
 		return nil, false, errors.New(message)
 	}
-	message := "检查 GitHub Release 更新失败：" + err.Error()
+	message := "Falha ao verificar atualizações do GitHub Release: " + err.Error()
 	applog.Error("Update", message)
 	return nil, false, errors.New(message)
 }
@@ -230,11 +230,11 @@ func fetchGithubRelease(api string) (*githubRelease, bool, error) {
 func isReleaseNewer(current, release string) (bool, error) {
 	currentVersion, err := parseSemver(current)
 	if err != nil {
-		return false, fmt.Errorf("解析当前版本号失败：%w", err)
+		return false, fmt.Errorf("falha ao analisar o número da versão atual: %w", err)
 	}
 	releaseVersion, err := parseSemver(release)
 	if err != nil {
-		return false, fmt.Errorf("解析 Release 版本号失败：%w", err)
+		return false, fmt.Errorf("falha ao analisar o número da versão do Release: %w", err)
 	}
 	return compareSemver(releaseVersion, currentVersion) > 0, nil
 }
@@ -250,18 +250,18 @@ func parseSemver(value string) (semver, error) {
 	main, prerelease, hasPrerelease := strings.Cut(main, "-")
 	parts := strings.Split(main, ".")
 	if len(parts) != 3 {
-		return version, fmt.Errorf("无效的版本号：%s", value)
+		return version, fmt.Errorf("número de versão inválido: %s", value)
 	}
 	for i, part := range parts {
 		number, err := strconv.ParseUint(part, 10, 64)
 		if err != nil || part == "" || len(part) > 1 && part[0] == '0' {
-			return version, fmt.Errorf("无效的版本号：%s", value)
+			return version, fmt.Errorf("número de versão inválido: %s", value)
 		}
 		version.core[i] = number
 	}
 	if hasPrerelease {
 		if prerelease == "" {
-			return version, fmt.Errorf("无效的版本号：%s", value)
+			return version, fmt.Errorf("número de versão inválido: %s", value)
 		}
 		version.prerelease = strings.Split(prerelease, ".")
 	}

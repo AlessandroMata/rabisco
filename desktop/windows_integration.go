@@ -78,7 +78,7 @@ func nativeWindowsIntegration() *shell.WindowsIntegration {
 		LegacyInstaller: func() bool {
 			prompt, err := legacyInstallerNotice()
 			if err != nil {
-				applog.Warn("Windows", "检测旧安装版失败："+err.Error())
+				applog.Warn("Windows", "Falha ao detectar a versão instalada antiga: "+err.Error())
 			}
 			return prompt
 		},

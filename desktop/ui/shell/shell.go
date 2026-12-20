@@ -67,12 +67,14 @@ type Shell struct {
 	finding, replacing   bool
 	query, replaceWith   string
 	matchCase, wholeWord bool
+	useRegex             bool // busca por expressão regular (barra de busca)
+	revealTab            int  // ID da aba a trazer para a vista na barra de abas (rolagem) no próximo quadro
 	match                int
 	matches              [][2]int
 	foundVer             uint64
 	foundQuery           string
 	foundTab             int
-	foundOpts            [2]bool
+	foundOpts            [3]bool
 
 	// 关闭确认：closing 为待关闭的标签 ID，closingAll 表示关闭窗口。
 	confirmOpen bool
@@ -82,6 +84,7 @@ type Shell struct {
 	// 重命名对话框。
 	renaming             bool
 	renameFrom, renameTo string
+	renameTab            int // ID da aba sendo renomeada (só o rótulo); 0 = renomear arquivo
 
 	// post 把后台任务（对话框、文件写入）的结果交回 UI 线程；默认为 win.Update，测试中可替换。
 	post func(func())
@@ -137,6 +140,8 @@ type Shell struct {
 	ws windowWS // 本窗口的工作区关闭快照、副本冲突与待恢复窗口，见 workspace.go
 	// closedForWorkspace 为本窗口已按关闭写入工作区（之后不再参与签名与写入）。
 	closedForWorkspace bool
+	// keepDrafts: a janela fechou sem perguntar pelas alterações não salvas; o texto delas vai para o banco.
+	keepDrafts bool
 
 	focusSaved *[3]bool // 专注模式前的侧栏隐藏、大纲显示、工具栏隐藏；nil 表示不在专注模式（不写盘）
 
@@ -208,12 +213,16 @@ func New(o Options) *Shell {
 			s.appIcon[i], _ = ui.DecodeBitmap(png)
 		}
 	}
+	sourceWrap, sourceLineNumbers = s.prefs.NotepadWordWrap, s.prefs.NotepadLineNumbers
 	s.recent = s.cfg.Get().Recent.Entries
 	slices.SortStableFunc(s.recent, func(a, b config.RecentEntry) int { return int(b.OpenedAt - a.OpenedAt) })
-	if o.Primary && len(o.Files) == 0 && len(o.Folders) == 0 {
+	if o.Primary {
+		// Como no Notepad++: a sessão anterior sempre volta; arquivos passados na linha de comando abrem por cima.
 		s.restoreWorkspace()
-		s.openFirstRunSample()
-		return s
+		if len(o.Files) == 0 && len(o.Folders) == 0 {
+			s.openFirstRunSample()
+			return s
+		}
 	}
 	if len(o.Folders) > 0 {
 		s.openFolder(o.Folders[0])
@@ -267,13 +276,11 @@ func (s *Shell) setPref(key string) {
 	}
 }
 
-// applyAppLocale 让 MyGo 自身的文字（系统菜单的“关于 / 隐藏 / 退出”、编辑与窗口菜单、对话框按钮）以及文字引擎的
-// 汉字字形选择跟随界面语言：声明 Nomo 文案覆盖的语言，再按设置 interfaceLanguage 指定或跟随系统（"system"）。
-// 不声明时 MyGo 视应用为纯英文，中文界面下的系统菜单项显示英文。
-func applyAppLocale(pref string) {
-	mygo.App.SetLanguages("en", "zh-Hans", "zh-Hant", "ja")
-	tag := map[string]string{"zh-CN": "zh-Hans", "zh-TW": "zh-Hant", "en-US": "en", "ja-JP": "ja"}[pref]
-	mygo.App.SetLocale(tag)
+// applyAppLocale faz o MyGo (menus do sistema, diálogos, botões) mostrar seus textos em português
+// (catálogo locales/pt-BR.json registrado em i18n.go).
+func applyAppLocale() {
+	mygo.App.SetLanguages("pt-BR")
+	mygo.App.SetLocale("pt-BR")
 }
 
 // applyAppearance 让整个应用（窗口材质、系统控件、标题栏按钮）使用 themeMode 指定的明暗，
@@ -344,7 +351,7 @@ func (s *Shell) Open() *mygo.Window {
 	})
 	if first {
 		startScholarACP()
-		applyAppLocale(s.prefs.InterfaceLanguage)
+		applyAppLocale()
 		s.installMenu()
 		s.startUpdateTasks()
 		s.checkLegacyInstaller()
@@ -412,6 +419,7 @@ func (s *Shell) activate(i int) {
 	if i < 0 || i >= len(s.tabs) {
 		return
 	}
+	s.revealTab = s.tabs[i].ID
 	if p := s.scholar; p != nil && s.pf.windows {
 		if p.winCompactProject || p.accountOpen || p.winSettings != nil {
 			s.focusEditor = true
@@ -676,7 +684,7 @@ func (s *Shell) save(t *Tab, as bool, then func()) {
 		return
 	}
 	if scholarPathReserved(t.Path) {
-		s.status = "文件正在执行学术工作区写入，请稍后保存"
+		s.status = "O arquivo está sendo gravado pelo espaço de trabalho acadêmico; salve novamente em instantes"
 		return
 	}
 	text, ver, path, enc := t.text(), t.version(), t.Path, t.Encoding
@@ -716,9 +724,23 @@ func (s *Shell) save(t *Tab, as bool, then func()) {
 func (s *Shell) requestClose(ids []int, all bool) {
 	if all {
 		s.beginWorkspaceClose()
+		if s.closeKeepsDrafts() {
+			// Saindo do app (ou fechando a última janela): não pergunta; as abas não salvas vão para o banco e
+			// voltam na próxima inicialização.
+			s.keepDrafts = true
+			s.closing, s.closingAll = nil, true
+			s.win.Close()
+			return
+		}
 	}
 	s.closing, s.closingAll = ids, all
 	s.continueClose()
+}
+
+// closeKeepsDrafts informa se fechar esta janela grava o espaço de trabalho com os textos não salvos: há
+// configuração, o app registra o espaço de trabalho e é a saída do app ou a última janela.
+func (s *Shell) closeKeepsDrafts() bool {
+	return s.cfg != nil && s.win != nil && s.persistable() && (s.quitting || len(s.liveShells()) <= 1)
 }
 
 // continueClose 依次关闭 closing 中的标签，遇到未保存的停下询问。

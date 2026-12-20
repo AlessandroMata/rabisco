@@ -34,7 +34,7 @@ func newEmojiShell(t *testing.T, text string) (*Shell, *ui.Tester, func()) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN, Files: []string{writeDoc(t, text)},
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Files: []string{writeDoc(t, text)},
 		LoadEmoji: func(bool) ([]emoji.Entry, error) { return cat, nil }})
 	posted := make(chan func(), 16)
 	s.post = func(fn func()) { posted <- fn }
@@ -117,7 +117,7 @@ func TestEmojiPickerSearchAndInsert(t *testing.T) {
 	tab.Doc.SetSelection(selection(len("你好")))
 	s.openEmojiPicker(ui.Point{X: 600, Y: 100}) // 工具栏图标按钮只有提示文字，Tester 无法按文字定位
 	settle()
-	if !s.emo.picker || len(s.emo.pickerResults) != 3 || !tt.HasText("动物与自然") {
+	if !s.emo.picker || len(s.emo.pickerResults) != 3 || !tt.HasText("Animais e natureza") {
 		t.Fatalf("选择器 open=%v results=%d", s.emo.picker, len(s.emo.pickerResults))
 	}
 	snapshot(t, tt, "emoji-picker")

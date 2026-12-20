@@ -34,6 +34,8 @@ func unregisterWindowsContextMenu(locale i18n.Locale) (*desktopActionPayload, er
 	return nil, errWindowsOnly(locale, "windows_context_only")
 }
 
-func openWindowsSettings(string) error { return errors.New("该设置仅支持 Windows。") }
+func openWindowsSettings(string) error {
+	return errors.New("Esta configuração só é compatível com o Windows.")
+}
 
 func legacyInstallerNotice() (bool, error) { return false, nil }

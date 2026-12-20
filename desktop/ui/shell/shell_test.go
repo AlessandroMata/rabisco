@@ -23,7 +23,7 @@ func newTestShell(t *testing.T, files ...string) (*Shell, *ui.Tester) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN, Files: files})
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Files: files})
 	tt := ui.NewTester(s.view, 1200, 800)
 	tt.Frame()
 	return s, tt
@@ -53,15 +53,15 @@ func snapshot(t *testing.T, tt *ui.Tester, name string) {
 
 func TestEmptyWorkspaceAndNewDocument(t *testing.T) {
 	s, tt := newTestShell(t)
-	if !tt.HasText("未打开文档") {
+	if !tt.HasText("Nenhum documento aberto") {
 		t.Fatal("空白工作区缺少提示")
 	}
 	snapshot(t, tt, "empty")
-	if err := tt.Click("新建 Markdown"); err != nil {
+	if err := tt.Click("Novo Markdown"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if len(s.tabs) != 1 || s.activeTab().Path != "" || !tt.HasText("无标题.md") {
+	if len(s.tabs) != 1 || s.activeTab().Path != "" || !tt.HasText("Sem título.md") {
 		t.Fatalf("新建文档失败：%d 个标签", len(s.tabs))
 	}
 }
@@ -139,7 +139,7 @@ func TestCloseFirstTabFromTabBar(t *testing.T) {
 	if err := tt.RightClick("first.md"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("关闭标签页"); err != nil {
+	if err := tt.ChooseMenuItem("Fechar aba"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -173,12 +173,12 @@ func TestFindHighlightsAndReplaceAll(t *testing.T) {
 func TestPreferencesPersist(t *testing.T) {
 	dir := t.TempDir()
 	cfg, _ := config.Load(filepath.Join(dir, config.FileName))
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN})
+	s := New(Options{Config: cfg, Locale: i18n.PtBR})
 	s.toggleOutline()
 	s.setMode(modeSource)
 	s.toggleTheme(false)
 	cfg2, _ := config.Load(filepath.Join(dir, config.FileName))
-	s2 := New(Options{Config: cfg2, Locale: i18n.ZhCN})
+	s2 := New(Options{Config: cfg2, Locale: i18n.PtBR})
 	// outlineVisible 默认 true（与原版一致），切换一次后为 false。
 	if s2.prefs.OutlineVisible || s2.prefs.EditorMode != modeSource || s2.prefs.ThemeMode != "dark" {
 		t.Fatalf("偏好未持久化：outline=%v mode=%s theme=%s", s2.prefs.OutlineVisible, s2.prefs.EditorMode, s2.prefs.ThemeMode)
@@ -325,14 +325,14 @@ func TestQuickInsertMenu(t *testing.T) {
 	tab.Doc.SetSelection(selection(len(tab.Doc.Source())))
 	tt.Type("/")
 	tt.Frame()
-	if !s.quick.open || !tt.HasText("标题 1") {
+	if !s.quick.open || !tt.HasText(s.tr("quickInsertHeading")+" 1") {
 		t.Fatal("输入触发符后未弹出快捷插入菜单")
 	}
 	snapshot(t, tt, "quickinsert")
 	// 筛选到“无序”，回车插入：触发符与筛选文字被删除，当前行变为列表。
-	tt.Type("无序")
+	tt.Type("Marca")
 	tt.Frame()
-	if tt.HasText("标题 1") || !tt.HasText("无序") {
+	if tt.HasText(s.tr("quickInsertHeading")+" 1") || !tt.HasText("Marcador") {
 		t.Fatal("筛选未生效")
 	}
 	tt.Key(0, ui.KeyEnter)
@@ -386,7 +386,7 @@ func TestPasteImageCopiesToAssets(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(filepath.Dir(p), "assets", "image.png")); err != nil {
 		t.Fatal(err)
 	}
-	if s.pasteData(tab, transfer.TextData("文本")) {
+	if s.pasteData(tab, transfer.TextData("Texto")) {
 		t.Fatal("纯文本不应按图片处理")
 	}
 }
@@ -405,7 +405,7 @@ func TestMarkdownLintStatusAndJump(t *testing.T) {
 	if tab.lint.status != "issues" || tab.lint.total != 1 || tab.lint.issues[0].Rule != "MD001" {
 		t.Fatalf("检查结果：%+v", tab.lint)
 	}
-	if err := tt.Click("1 个格式问题"); err != nil {
+	if err := tt.Click("1 problemas de formato"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -511,7 +511,7 @@ func TestSplitModeSyncsBothPanes(t *testing.T) {
 	s, tt := newTestShell(t, p)
 	s.setMode(modeSplit)
 	tt.Frame()
-	if !s.split() || !tt.HasText("双栏模式") {
+	if !s.split() || !tt.HasText("Modo dividido") {
 		t.Fatal("应进入双栏模式")
 	}
 	snapshot(t, tt, "split")

@@ -45,7 +45,7 @@ func (s *Shell) newFileIn(dir string) {
 
 // beginRename 打开重命名对话框；确认后改名并同步已打开标签的路径。
 func (s *Shell) beginRename(path string) {
-	s.renaming, s.renameFrom, s.renameTo = true, path, filepath.Base(path)
+	s.renaming, s.renameTab, s.renameFrom, s.renameTo = true, 0, path, filepath.Base(path)
 }
 
 func (s *Shell) renameDialog(c *ui.Context) {
@@ -54,7 +54,11 @@ func (s *Shell) renameDialog(c *ui.Context) {
 	}
 	ui.Modal(c, &s.renaming, func() {
 		ui.Column(c).Width(360).Gap(12).Children(func() {
-			ui.Text(c, s.tr("rename")).Bold()
+			title := s.tr("rename")
+			if s.renameTab != 0 {
+				title = s.tr("renameTab")
+			}
+			ui.Text(c, title).Bold()
 			submitted := ui.TextInput(c, &s.renameTo).AutoFocus().FillWidth().Submitted()
 			ui.Row(c).Gap(8).Justify(ui.End).FillWidth().Children(func() {
 				if ui.Button(c, s.tr("cancel")).Clicked() {
@@ -71,6 +75,11 @@ func (s *Shell) renameDialog(c *ui.Context) {
 func (s *Shell) applyRename() {
 	name := strings.TrimSpace(s.renameTo)
 	s.renaming = false
+	if s.renameTab != 0 {
+		s.applyTabRename(s.renameTab, name)
+		s.renameTab = 0
+		return
+	}
 	if name == "" || strings.ContainsAny(name, `/\`) || name == filepath.Base(s.renameFrom) {
 		return
 	}

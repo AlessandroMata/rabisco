@@ -17,7 +17,7 @@ import (
 	"github.com/ncruces/go-sqlite3/vfs"
 )
 
-var errZoteroReadOnly = errors.New("Zotero 本地目录为只读，请通过 Zotero 本地接口执行此操作")
+var errZoteroReadOnly = errors.New("O diretório local do Zotero é somente leitura; execute esta operação pela interface local do Zotero")
 
 const zoteroDiskVFSName = "nomo-zotero-readonly"
 
@@ -88,10 +88,10 @@ func OpenZoteroDirectory(dir string) (Zotero, error) {
 	}
 	info, err := os.Stat(filepath.Join(dir, "zotero.sqlite"))
 	if err != nil {
-		return Zotero{}, fmt.Errorf("无法打开所选目录中的 zotero.sqlite：%w", err)
+		return Zotero{}, fmt.Errorf("Não foi possível abrir o zotero.sqlite no diretório selecionado: %w", err)
 	}
 	if !info.Mode().IsRegular() {
-		return Zotero{}, fmt.Errorf("所选目录中的 zotero.sqlite 不是普通文件")
+		return Zotero{}, fmt.Errorf("O zotero.sqlite no diretório selecionado não é um arquivo comum")
 	}
 	return Zotero{diskDir: dir}, nil
 }
@@ -142,9 +142,9 @@ func (z Zotero) withDisk(ctx context.Context, read func(*sqlite3.Conn) error) er
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, sqlite3.BUSY), errors.Is(err, sqlite3.LOCKED), errors.Is(err, sqlite3.READONLY_RECOVERY):
-		return fmt.Errorf("Zotero 数据库正被占用，请退出 Zotero 后重试，或连接本地接口：%w", err)
+		return fmt.Errorf("O banco de dados do Zotero está em uso; feche o Zotero e tente novamente, ou conecte pela interface local: %w", err)
 	case err != nil:
-		return fmt.Errorf("读取 Zotero 本地目录失败：%w", err)
+		return fmt.Errorf("Falha ao ler o diretório local do Zotero: %w", err)
 	default:
 		return nil
 	}
@@ -188,7 +188,7 @@ func (z Zotero) diskLibraryID(conn *sqlite3.Conn) (int, error) {
 		return nil
 	}, args...)
 	if err == nil && id <= 0 {
-		err = fmt.Errorf("找不到所选 Zotero 文献库")
+		err = fmt.Errorf("Biblioteca do Zotero selecionada não encontrada")
 	}
 	return id, err
 }

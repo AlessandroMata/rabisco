@@ -21,7 +21,7 @@ func runNativeShell(args []string) {
 	// 渲染模式（原版设置 renderMode）：选择软件渲染时让 MyGo 在 CPU 上绘制，须在创建窗口前设置。
 	if config.IsSoftwareRenderMode(app.config.DataDir()) {
 		os.Setenv("MYGO_GPU", "0")
-		applog.Info("Native", "已启用软件渲染模式")
+		applog.Info("Native", "Modo de renderização por software ativado")
 	}
 	targets := collectExternalOpenTargets(args, mustGetwd())
 	var sh *shell.Shell
@@ -61,7 +61,7 @@ func runNativeShell(args []string) {
 			DownloadUpdate: downloadUpdate, InstallUpdate: installUpdate, ReleaseNotes: releaseNotes})
 		win = sh.Open()
 		applyAppIcon(win)
-		applog.Info("Native", "原生外壳已启动")
+		applog.Info("Native", "Shell nativo iniciado")
 	})
 	if err := mygo.App.Run(); err != nil {
 		applog.Error("App", err.Error())
@@ -76,14 +76,14 @@ func applyAppIcon(win *mygo.Window) {
 		return
 	}
 	if err := win.SetIcon(appIconLight); err != nil {
-		applog.Warn("Native", "设置窗口图标失败："+err.Error())
+		applog.Warn("Native", "Falha ao definir o ícone da janela: "+err.Error())
 	}
 }
 
 // exportNativePDF 用隐藏窗口打印原生外壳生成的 HTML（含书签后处理），纸张、方向、边距与页码按设置“PDF 导出”。
 func exportNativePDF(html, path string, outline []shell.PDFOutlineEntry, layout shell.PDFLayout) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("创建导出目录失败：%w", err)
+		return fmt.Errorf("falha ao criar o diretório de exportação: %w", err)
 	}
 	paper, orientation, background := layout.Paper, "portrait", true
 	if layout.Landscape {
@@ -115,7 +115,7 @@ func checkNativeUpdate() (shell.UpdateInfo, error) {
 func installNativeTray(show, quit func()) bool {
 	tray, err := mygo.NewTray(mygo.TrayOptions{ID: "nomo-native-tray", Icon: trayIcon(), ToolTip: mygo.App.Name()})
 	if err != nil {
-		applog.Warn("Tray", "创建托盘图标失败："+err.Error())
+		applog.Warn("Tray", "Falha ao criar o ícone da bandeja: "+err.Error())
 		return false
 	}
 	// 登记到 trayState，使 setDesktopIconTheme 切换明暗时一并替换托盘图标。
@@ -163,5 +163,5 @@ func resolveSampleDocument() (string, error) {
 			return candidate, nil
 		}
 	}
-	return "", errors.New("未找到有效的 samples/sample.md")
+	return "", errors.New("Nenhum samples/sample.md válido encontrado")
 }

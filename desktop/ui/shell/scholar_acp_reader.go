@@ -431,11 +431,11 @@ func (s *Shell) captureScholarWebQuote(p *scholarState, t *scholarReferenceTab, 
 				return fail(err)
 			}
 			if len(raw) > 32<<20 {
-				return fail(errors.New("网页截图超过 32 MiB"))
+				return fail(errors.New("A captura de tela da página excede 32 MiB"))
 			}
 			conf, err := png.DecodeConfig(bytes.NewReader(raw))
 			if err != nil || conf.Width < 1 || conf.Height < 1 || int64(conf.Width)*int64(conf.Height) > 20_000_000 {
-				return fail(errors.New("无法读取网页截图尺寸"))
+				return fail(errors.New("Não foi possível ler as dimensões da captura de tela da página"))
 			}
 			img, err := png.Decode(bytes.NewReader(raw))
 			if err != nil {
@@ -500,5 +500,5 @@ func encodeScholarACPImage(img image.Image, region ui.Rect, background *image.Un
 			return buf.Bytes(), nil
 		}
 	}
-	return nil, errors.New("截图超过 ACP 引用大小限制")
+	return nil, errors.New("A captura de tela excede o limite de tamanho de referência do ACP")
 }

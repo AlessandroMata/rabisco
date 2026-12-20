@@ -16,7 +16,7 @@ import (
 type zoteroHTTPError int
 
 func (e zoteroHTTPError) Error() string {
-	return fmt.Sprintf("Zotero 本地接口返回 HTTP %d", e)
+	return fmt.Sprintf("a API local do Zotero retornou HTTP %d", e)
 }
 
 // Only authorizations Zotero marks reusable are kept, in memory for this connection.
@@ -27,14 +27,14 @@ func (z Zotero) write(ctx context.Context, method, path string, value any, token
 		return nil, errZoteroReadOnly
 	}
 	if !z.CanWrite() {
-		return nil, fmt.Errorf("该 Zotero 版本没有可用的本地写接口")
+		return nil, fmt.Errorf("esta versão do Zotero não tem API local de escrita disponível")
 	}
 	payload, err := json.Marshal(value)
 	if err != nil {
 		return nil, err
 	}
 	if len(payload) > 1<<20 {
-		return nil, fmt.Errorf("Zotero 写入内容超过 1 MiB")
+		return nil, fmt.Errorf("o conteúdo a gravar no Zotero excede 1 MiB")
 	}
 	key := z.writeKey.Load()
 	if key != nil {
@@ -46,7 +46,7 @@ func (z Zotero) write(ctx context.Context, method, path string, value any, token
 	}
 	_, raw, err := z.request(ctx, http.MethodPost, "/api/local/authorize", []byte(`{"appName":"Nomo Scholar"}`), "")
 	if errors.Is(err, zoteroHTTPError(http.StatusForbidden)) {
-		return nil, fmt.Errorf("Zotero 写入授权已拒绝")
+		return nil, fmt.Errorf("a autorização de escrita do Zotero foi negada")
 	}
 	if err != nil {
 		return nil, zoteroWriteError(err)
@@ -56,7 +56,7 @@ func (z Zotero) write(ctx context.Context, method, path string, value any, token
 		Remember bool
 	}
 	if err := json.Unmarshal(raw, &auth); err != nil || auth.Key == "" {
-		return nil, fmt.Errorf("未获得 Zotero 本地写入授权")
+		return nil, fmt.Errorf("autorização de escrita local do Zotero não obtida")
 	}
 	if auth.Remember {
 		z.writeKey.Store(&auth.Key)
@@ -68,11 +68,11 @@ func (z Zotero) write(ctx context.Context, method, path string, value any, token
 func zoteroWriteError(err error) error {
 	switch err {
 	case zoteroHTTPError(http.StatusForbidden):
-		return fmt.Errorf("当前 Zotero 文献库不允许此写入")
+		return fmt.Errorf("a biblioteca atual do Zotero não permite esta gravação")
 	case zoteroHTTPError(http.StatusPreconditionFailed):
-		return fmt.Errorf("Zotero 数据或连接已变化，请刷新文献库后核对，再重新操作")
+		return fmt.Errorf("Os dados ou a conexão do Zotero mudaram; atualize a biblioteca, confira e tente novamente")
 	case zoteroHTTPError(http.StatusTooManyRequests):
-		return fmt.Errorf("Zotero 授权请求过于频繁，请稍后重试")
+		return fmt.Errorf("Pedidos de autorização do Zotero em excesso; tente novamente mais tarde")
 	}
 	return err
 }
@@ -93,14 +93,14 @@ func (z Zotero) createObject(ctx context.Context, path string, value any, token 
 		return zoteroWriteError(zoteroHTTPError(failure.Code))
 	}
 	if _, ok := result.Successful["0"]; !ok {
-		return fmt.Errorf("Zotero 未确认创建")
+		return fmt.Errorf("o Zotero não confirmou a criação")
 	}
 	return nil
 }
 
 func (z Zotero) patchObject(ctx context.Context, path string, version *int, patch map[string]any) error {
 	if version == nil {
-		return fmt.Errorf("未读取到 Zotero 条目版本，请刷新文献库")
+		return fmt.Errorf("Versão do item do Zotero não lida; atualize a biblioteca")
 	}
 	patch["version"] = *version
 	_, err := z.write(ctx, http.MethodPatch, path, patch, "")
@@ -165,7 +165,7 @@ func zoteroRegularItem(kind string) bool {
 
 func (z Zotero) itemData(ctx context.Context, key string, dest any) error {
 	if !zoteroKey.MatchString(key) {
-		return fmt.Errorf("无效 Zotero 条目键")
+		return fmt.Errorf("chave de item do Zotero inválida")
 	}
 	return z.objectData(ctx, "/api/users/0/items/"+key, key, dest)
 }
@@ -183,7 +183,7 @@ func (z Zotero) objectData(ctx context.Context, path, key string, dest any) erro
 		return err
 	}
 	if object.Key != key || len(object.Data) == 0 || string(object.Data) == "null" {
-		return fmt.Errorf("Zotero 返回的对象与请求不符")
+		return fmt.Errorf("o objeto retornado pelo Zotero não corresponde ao pedido")
 	}
 	return json.Unmarshal(object.Data, dest)
 }
@@ -210,7 +210,7 @@ func (z Zotero) ItemDraft(ctx context.Context, key, kind string) (*ZoteroItemDra
 			return nil, err
 		}
 		if item.Deleted {
-			return nil, fmt.Errorf("请先恢复此 Zotero 条目")
+			return nil, fmt.Errorf("Restaure primeiro este item do Zotero")
 		}
 		draft.kind, draft.version = item.ItemType, item.Version
 		for i := range item.Creators {
@@ -223,7 +223,7 @@ func (z Zotero) ItemDraft(ctx context.Context, key, kind string) (*ZoteroItemDra
 		}
 	}
 	if !zoteroRegularItem(draft.kind) {
-		return nil, fmt.Errorf("此 Zotero 条目类型不支持编辑元数据")
+		return nil, fmt.Errorf("este tipo de item do Zotero não permite editar metadados")
 	}
 	fields, err := z.itemFields(ctx, draft.kind)
 	if err != nil {
@@ -253,7 +253,7 @@ func (d *ZoteroItemDraft) Save(ctx context.Context, collection, token string) er
 		switch field.key {
 		case "title", "caseName", "subject", "nameOfAct":
 			if (d.key == "" || field.Value != field.initial) && strings.TrimSpace(field.Value) == "" {
-				return fmt.Errorf("请输入 Zotero 条目标题")
+				return fmt.Errorf("Informe o título do item do Zotero")
 			}
 		}
 		if field.Value != field.initial {
@@ -269,7 +269,7 @@ func (d *ZoteroItemDraft) Save(ctx context.Context, collection, token string) er
 				creator.Name = ""
 			}
 			if strings.TrimSpace(creator.Name+creator.FirstName+creator.LastName) == "" {
-				return fmt.Errorf("请填写作者姓名或移除空白行")
+				return fmt.Errorf("Preencha o nome do autor ou remova a linha em branco")
 			}
 			creators = append(creators, creator)
 		}
@@ -299,7 +299,7 @@ func (d *ZoteroItemDraft) Save(ctx context.Context, collection, token string) er
 	patch["itemType"] = d.kind
 	if collection != "" {
 		if !zoteroKey.MatchString(collection) {
-			return fmt.Errorf("无效 Zotero 分类键")
+			return fmt.Errorf("chave de coleção do Zotero inválida")
 		}
 		patch["collections"] = []string{collection}
 	}
@@ -309,7 +309,7 @@ func (d *ZoteroItemDraft) Save(ctx context.Context, collection, token string) er
 func (z Zotero) CreateNote(ctx context.Context, parent, text, token string) error {
 	text = strings.TrimSpace(text)
 	if text == "" || !zoteroKey.MatchString(parent) {
-		return fmt.Errorf("需要有效的父条目和笔记正文")
+		return fmt.Errorf("é necessário um item pai válido e o texto da nota")
 	}
 	body := "<p>" + strings.ReplaceAll(html.EscapeString(strings.ReplaceAll(text, "\r\n", "\n")), "\n", "<br>") + "</p>"
 	return z.createObject(ctx, "/api/users/0/items", map[string]any{"itemType": "note", "parentItem": parent, "note": body}, token)
@@ -328,7 +328,7 @@ func (z Zotero) SetItemTrashed(ctx context.Context, key string, deleted bool) er
 
 func (z Zotero) SetItemCollection(ctx context.Context, key, collection string, add bool) error {
 	if !zoteroKey.MatchString(collection) {
-		return fmt.Errorf("无效 Zotero 分类键")
+		return fmt.Errorf("chave de coleção do Zotero inválida")
 	}
 	var item struct {
 		Version     *int
@@ -342,7 +342,7 @@ func (z Zotero) SetItemCollection(ctx context.Context, key, collection string, a
 	var parent string
 	_ = json.Unmarshal(item.ParentItem, &parent)
 	if item.Deleted || parent != "" {
-		return fmt.Errorf("只能调整未删除的顶层 Zotero 条目的分类")
+		return fmt.Errorf("só é possível alterar a coleção de itens de nível superior do Zotero que não foram excluídos")
 	}
 	index := slices.Index(item.Collections, collection)
 	switch {
@@ -367,7 +367,7 @@ type ZoteroCollectionDraft struct {
 func (z Zotero) CollectionDraft(ctx context.Context, key string) (ZoteroCollectionDraft, error) {
 	var draft ZoteroCollectionDraft
 	if !zoteroKey.MatchString(key) {
-		return draft, fmt.Errorf("无效 Zotero 分类键")
+		return draft, fmt.Errorf("chave de coleção do Zotero inválida")
 	}
 	var data struct {
 		Name    string
@@ -380,18 +380,18 @@ func (z Zotero) CollectionDraft(ctx context.Context, key string) (ZoteroCollecti
 func (z Zotero) SaveCollection(ctx context.Context, key, parent string, draft ZoteroCollectionDraft, token string) error {
 	name := strings.TrimSpace(draft.Name)
 	if name == "" {
-		return fmt.Errorf("请输入 Zotero 分类名称")
+		return fmt.Errorf("Informe o nome da coleção do Zotero")
 	}
 	value := map[string]any{"name": name}
 	if key != "" {
 		if !zoteroKey.MatchString(key) {
-			return fmt.Errorf("无效 Zotero 分类键")
+			return fmt.Errorf("chave de coleção do Zotero inválida")
 		}
 		return z.patchObject(ctx, "/api/users/0/collections/"+key, draft.version, value)
 	}
 	if parent != "" {
 		if !zoteroKey.MatchString(parent) {
-			return fmt.Errorf("无效 Zotero 分类键")
+			return fmt.Errorf("chave de coleção do Zotero inválida")
 		}
 		value["parentCollection"] = parent
 	}

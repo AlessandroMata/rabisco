@@ -76,26 +76,26 @@ func runPDFExport(input exportPDFInput) (*exportResult, error) {
 	if input.Orientation != nil {
 		orientation = *input.Orientation
 	}
-	applog.Info("Export", fmt.Sprintf("开始原生 PDF 导出：outline=%d paper=%s orientation=%s", len(input.Outline), paper, orientation))
+	applog.Info("Export", fmt.Sprintf("Iniciando exportação nativa de PDF: outline=%d paper=%s orientation=%s", len(input.Outline), paper, orientation))
 	tempDir, err := os.MkdirTemp("", fmt.Sprintf("nomo-pdf-export-%d-", os.Getpid()))
 	if err != nil {
-		return nil, fmt.Errorf("创建临时导出目录失败：%w", err)
+		return nil, fmt.Errorf("falha ao criar o diretório temporário de exportação: %w", err)
 	}
 	defer os.RemoveAll(tempDir)
 	htmlPath := filepath.Join(tempDir, "index.html")
 	if err := os.WriteFile(htmlPath, []byte(withFrameShim(input.HTMLContent)), 0o644); err != nil {
-		return nil, fmt.Errorf("写入临时 HTML 失败：%w", err)
+		return nil, fmt.Errorf("falha ao gravar o HTML temporário: %w", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pdfExportTimeout)
 	defer cancel()
 	raw, err := renderHTMLToPDF(ctx, htmlPath, input)
 	if err != nil {
-		applog.Warn("Export", "PDF 原生渲染失败："+err.Error())
+		applog.Warn("Export", "Falha na renderização nativa do PDF: "+err.Error())
 		return nil, err
 	}
-	applog.Info("Export", fmt.Sprintf("PDF 原生渲染完成：%d ms", time.Since(started).Milliseconds()))
+	applog.Info("Export", fmt.Sprintf("Renderização nativa do PDF concluída: %d ms", time.Since(started).Milliseconds()))
 	if err := validatePDF(raw); err != nil {
-		return nil, fmt.Errorf("生成的 PDF 无效：%w", err)
+		return nil, fmt.Errorf("o PDF gerado é inválido: %w", err)
 	}
 	if ctx.Err() != nil {
 		return nil, errPDFExportTimeout
@@ -105,18 +105,18 @@ func runPDFExport(input exportPDFInput) (*exportResult, error) {
 	if len(input.Outline) > 0 {
 		outlined, err := addDocumentOutline(raw, input.Outline)
 		if err != nil {
-			applog.Warn("Export", "PDF 文档大纲生成失败，保留原始 PDF："+err.Error())
-			warnings = append(warnings, "PDF 已导出，但未能生成文档书签")
+			applog.Warn("Export", "Falha ao gerar o sumário do PDF; mantendo o PDF original: "+err.Error())
+			warnings = append(warnings, "PDF exportado, mas não foi possível gerar os marcadores do documento")
 		} else {
-			applog.Info("Export", fmt.Sprintf("PDF 文档大纲生成完成：%d 项，%d ms", len(input.Outline), time.Since(started).Milliseconds()))
+			applog.Info("Export", fmt.Sprintf("Sumário do PDF gerado: %d itens, %d ms", len(input.Outline), time.Since(started).Milliseconds()))
 			final = outlined
 		}
 	}
 	if input.Header != "" || input.Footer != "" {
 		stamped, err := stampHeaderFooter(final, input)
 		if err != nil {
-			applog.Warn("Export", "PDF 页眉页脚盖印失败，保留无页眉页脚的 PDF："+err.Error())
-			warnings = append(warnings, "PDF 已导出，但未能加入页眉页脚")
+			applog.Warn("Export", "Falha ao carimbar cabeçalho e rodapé no PDF; mantendo o PDF sem cabeçalho e rodapé: "+err.Error())
+			warnings = append(warnings, "PDF exportado, mas não foi possível adicionar cabeçalho e rodapé")
 		} else {
 			final = stamped
 		}
@@ -124,8 +124,8 @@ func runPDFExport(input exportPDFInput) (*exportResult, error) {
 	if input.PageNumbers == "center" || input.PageNumbers == "right" {
 		numbered, err := stampPageNumbers(final, input.PageNumbers, marginInches(input.Margins, func(m *pdfMarginsInput) float64 { return m.Bottom }))
 		if err != nil {
-			applog.Warn("Export", "PDF 页码盖印失败，保留无页码的 PDF："+err.Error())
-			warnings = append(warnings, "PDF 已导出，但未能加入页码")
+			applog.Warn("Export", "Falha ao carimbar números de página no PDF; mantendo o PDF sem números de página: "+err.Error())
+			warnings = append(warnings, "PDF exportado, mas não foi possível adicionar números de página")
 		} else {
 			final = numbered
 		}
@@ -136,11 +136,11 @@ func runPDFExport(input exportPDFInput) (*exportResult, error) {
 	if err := docfs.WriteFileAtomically(input.FilePath, final); err != nil {
 		return nil, err
 	}
-	applog.Info("Export", fmt.Sprintf("PDF 导出完成：%s (%d bytes, %d ms, warnings=%d)", input.FilePath, len(final), time.Since(started).Milliseconds(), len(warnings)))
+	applog.Info("Export", fmt.Sprintf("Exportação de PDF concluída: %s (%d bytes, %d ms, warnings=%d)", input.FilePath, len(final), time.Since(started).Milliseconds(), len(warnings)))
 	return &exportResult{FilePath: input.FilePath, BytesWritten: len(final), Warnings: warnings}, nil
 }
 
-var errPDFExportTimeout = errors.New("PDF 导出超时，请稍后重试。")
+var errPDFExportTimeout = errors.New("Tempo esgotado na exportação do PDF; tente novamente mais tarde.")
 
 // frameShim 让隐藏打印窗口里的 requestAnimationFrame 由定时器驱动：WebKit / WebView2 在隐藏窗口中暂停动画帧，
 // 导出页面的排版运行时与表格列宽调度会一直等不到回调，打印前的就绪等待因此超时。只注入打印用的临时副本。
@@ -192,7 +192,7 @@ func renderHTMLToPDF(ctx context.Context, htmlPath string, input exportPDFInput)
 	})
 	page.OnDidFailLoad(func(e *mygo.LoadError) {
 		select {
-		case loaded <- fmt.Errorf("PDF 导出页面加载失败：%v", e):
+		case loaded <- fmt.Errorf("falha ao carregar a página de exportação do PDF: %v", e):
 		default:
 		}
 	})
@@ -203,10 +203,10 @@ func renderHTMLToPDF(ctx context.Context, htmlPath string, input exportPDFInput)
 			return nil, err
 		}
 	case <-ctx.Done():
-		applog.Warn("Export", "PDF 页面未完成加载："+fileURL)
+		applog.Warn("Export", "A página do PDF não terminou de carregar: "+fileURL)
 		return nil, errPDFExportTimeout
 	}
-	applog.Debug("Export", "PDF 页面加载完成："+page.URL())
+	applog.Debug("Export", "Página do PDF carregada: "+page.URL())
 	contentWidth := (pageWidth - margins.Left - margins.Right) * millimetersPerInch
 	contentHeight := (pageHeight - margins.Top - margins.Bottom) * millimetersPerInch
 	script := strings.NewReplacer(
@@ -221,13 +221,13 @@ func renderHTMLToPDF(ctx context.Context, htmlPath string, input exportPDFInput)
 	select {
 	case err := <-prepared:
 		if err != nil {
-			return nil, fmt.Errorf("等待 PDF 页面字体和图片完成失败：%w", err)
+			return nil, fmt.Errorf("falha ao aguardar a conclusão de fontes e imagens da página do PDF: %w", err)
 		}
 	case <-ctx.Done():
-		applog.Warn("Export", "PDF 页面等待字体、图片或排版超时")
+		applog.Warn("Export", "Tempo esgotado aguardando fontes, imagens ou diagramação da página do PDF")
 		return nil, errPDFExportTimeout
 	}
-	applog.Debug("Export", "PDF 页面就绪，开始打印")
+	applog.Debug("Export", "Página do PDF pronta; iniciando impressão")
 	background := input.PrintBackground == nil || *input.PrintBackground
 	type printResult struct {
 		data []byte
@@ -247,11 +247,11 @@ func renderHTMLToPDF(ctx context.Context, htmlPath string, input exportPDFInput)
 	select {
 	case result := <-printed:
 		if result.err != nil {
-			return nil, fmt.Errorf("生成 PDF 失败：%w", result.err)
+			return nil, fmt.Errorf("falha ao gerar o PDF: %w", result.err)
 		}
 		return result.data, nil
 	case <-ctx.Done():
-		applog.Warn("Export", "PDF 原生打印超时")
+		applog.Warn("Export", "Tempo esgotado na impressão nativa do PDF")
 		return nil, errPDFExportTimeout
 	}
 }
@@ -286,7 +286,7 @@ func paperSizeInches(paper *string) (float64, float64) {
 		return 148 / millimetersPerInch, 210 / millimetersPerInch
 	}
 	if paper != nil && !strings.EqualFold(*paper, "a4") {
-		applog.Warn("Export", "暂不支持的纸张大小："+*paper+"，使用 A4")
+		applog.Warn("Export", "Tamanho de papel não suportado: "+*paper+", usando A4")
 	}
 	return 210 / millimetersPerInch, 297 / millimetersPerInch
 }

@@ -16,7 +16,7 @@ func (s *Shell) enabledProvider(tab *Tab) *provider.Descriptor {
 	return p
 }
 func (s *Shell) previewProvider(tab *Tab) *provider.Descriptor {
-	if !s.prefs.ProviderPreview {
+	if !academicFeatures || !s.prefs.ProviderPreview {
 		return nil
 	}
 	return s.enabledProvider(tab)

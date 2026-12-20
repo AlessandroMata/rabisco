@@ -25,6 +25,12 @@ type Tab struct {
 	ID       int
 	Path     string // 空串表示未保存的新文档
 	Untitled int    // 新文档的序号，用于“无标题 2.md”
+	// Title é o nome que o usuário deu à aba (renomear aba); vazio usa o nome do arquivo.
+	Title string
+	// metaDirty: fim de linha ou codificação convertido e ainda não salvo.
+	metaDirty bool
+	// Color é a cor aplicada à aba (índice em tabColors; 0 = sem cor).
+	Color    int
 	Encoding docfs.Encoding
 	// eol 为文件的换行风格（"\n"、"\r\n" 或 "\r"）：编辑器内一律用 LF，保存时还原。mixedRaw 只在
 	// 文件混用多种换行时保存原文（罕见、通常很小），未编辑就保存时原样写回，保证字节不变。
@@ -146,6 +152,7 @@ func (t *Tab) diskText(text string) string {
 }
 
 func (t *Tab) markSaved(text string) {
+	t.metaDirty = false
 	if t.plain {
 		t.source.Buffer.MarkSaved()
 		return
@@ -185,6 +192,9 @@ func documentKind(path string) string {
 
 // Name 返回标签显示的文件名。
 func (t *Tab) Name(untitled func(n int) string) string {
+	if t.Title != "" {
+		return t.Title
+	}
 	if t.Path == "" {
 		return untitled(t.Untitled)
 	}
@@ -194,6 +204,9 @@ func (t *Tab) Name(untitled func(n int) string) string {
 // Dirty 报告是否有未保存修改。版本变化后比较一次原文（撤销回保存时的内容不算修改），
 // 结果按版本缓存，不会每帧比较全文。
 func (t *Tab) Dirty() bool {
+	if t.metaDirty {
+		return true
+	}
 	if t.plain {
 		return t.source.Buffer.Modified()
 	}
@@ -295,7 +308,10 @@ func (t *Tab) sourceWithBuffer(buf *editor.Buffer) *editor.State {
 		label, lang, numbers = "YAML", "document.yaml", editor.LineNumbersOn
 	}
 	buf.SetLanguage(editor.LanguageFor(lang))
-	st := &editor.State{Buffer: buf, SoftWrap: true, LineNumbers: numbers, Label: label}
+	if sourceLineNumbers {
+		numbers = editor.LineNumbersOn
+	}
+	st := &editor.State{Buffer: buf, SoftWrap: sourceWrap, LineNumbers: numbers, Label: label}
 	return st
 }
 

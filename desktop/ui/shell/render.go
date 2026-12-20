@@ -49,7 +49,7 @@ type renderService struct {
 	mu   sync.Mutex
 	win  *mygo.Window
 	idle *time.Timer
-	// closed 为 true 表示所属外壳窗口已关闭：之后的渲染直接失败，不再创建隐藏窗口（否则排队中的请求会在主窗口
+	// closed 为 true 表示所属外壳A janela foi fechada：之后的渲染直接失败，不再创建隐藏窗口（否则排队中的请求会在主窗口
 	// 关闭后重建它，进程要等空闲计时器到期才退出）。受 mu 保护。
 	closed bool
 
@@ -92,7 +92,7 @@ func (r *renderService) destroyLocked() {
 // ensureLocked 创建并加载隐藏窗口（已存在时直接返回）。
 func (r *renderService) ensureLocked(ctx context.Context) error {
 	if r.closed {
-		return errors.New("窗口已关闭")
+		return errors.New("A janela foi fechada")
 	}
 	if r.win != nil {
 		return nil
@@ -112,7 +112,7 @@ func (r *renderService) ensureLocked(ctx context.Context) error {
 	})
 	page.OnDidFailLoad(func(e *mygo.LoadError) {
 		select {
-		case loaded <- fmt.Errorf("渲染页加载失败：%v", e):
+		case loaded <- fmt.Errorf("falha ao carregar a página de renderização: %v", e):
 		default:
 		}
 	})
@@ -124,7 +124,7 @@ func (r *renderService) ensureLocked(ctx context.Context) error {
 		}
 	case <-ctx.Done():
 		win.Destroy()
-		return errors.New("渲染页加载超时")
+		return errors.New("Tempo esgotado ao carregar a página de renderização")
 	}
 	r.win = win
 	return nil
@@ -148,7 +148,7 @@ func (r *renderService) render(reqs []mdedit.RenderRequest) []mdedit.RenderResul
 	ctx, cancel := context.WithTimeout(context.Background(), renderTimeout)
 	defer cancel()
 	if err := r.ensureLocked(ctx); err != nil {
-		applog.Warn("Native", "公式/图表渲染窗口不可用："+err.Error())
+		applog.Warn("Native", "Janela de renderização de fórmulas/gráficos indisponível: "+err.Error())
 		return fail(err)
 	}
 	if r.idle != nil {
@@ -192,14 +192,14 @@ func (r *renderService) render(reqs []mdedit.RenderRequest) []mdedit.RenderResul
 		num := func(name string) float64 { v, _ := it[name].(float64); return v }
 		switch {
 		case it == nil:
-			out[k].Err = errors.New("缺少渲染结果")
+			out[k].Err = errors.New("Resultado de renderização ausente")
 		case it["skipped"] == true:
 			out[k].Skipped = true
 		case it["error"] != nil:
 			msg, _ := it["error"].(string)
 			out[k].Err = errors.New(msg)
 		case num("w") <= 0 || num("h") <= 0:
-			out[k].Err = errors.New("渲染结果为空")
+			out[k].Err = errors.New("Resultado de renderização vazio")
 		default:
 			boxes[k] = renderBox{num("x"), num("y"), num("w"), num("h"), num("depth")}
 			maxX, maxY = max(maxX, num("x")+num("w")), max(maxY, num("y")+num("h"))
@@ -262,7 +262,7 @@ func (r *renderService) evalLocked(ctx context.Context, js string) (any, error) 
 		return res.v, res.err
 	case <-ctx.Done():
 		r.destroyLocked()
-		return nil, errors.New("渲染超时")
+		return nil, errors.New("Tempo esgotado na renderização")
 	}
 }
 
@@ -283,7 +283,7 @@ func (r *renderService) captureLocked(ctx context.Context) ([]byte, error) {
 		return res.data, res.err
 	case <-ctx.Done():
 		r.destroyLocked()
-		return nil, errors.New("渲染截图超时")
+		return nil, errors.New("Tempo esgotado na captura de tela da renderização")
 	}
 }
 
@@ -331,7 +331,7 @@ func (r *renderService) markup(reqs []mdedit.RenderRequest, dark bool) ([]markup
 	out := make([]markupItem, len(reqs))
 	for k := range out {
 		if k >= len(list) {
-			out[k].err = "缺少渲染结果"
+			out[k].err = "Resultado de renderização ausente"
 			continue
 		}
 		it, _ := list[k].(map[string]any)

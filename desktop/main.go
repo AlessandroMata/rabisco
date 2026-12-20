@@ -21,7 +21,7 @@ func main() {
 	mygo.App.SetName(config.AppName)
 	dataDir, err := config.ResolveAppDataDir(appDataIdentifier)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "定位应用数据目录失败：", err)
+		fmt.Fprintln(os.Stderr, "Falha ao localizar o diretório de dados do aplicativo:", err)
 		os.Exit(1)
 	}
 	logsDir := filepath.Join(dataDir, "logs")
@@ -43,10 +43,10 @@ func main() {
 		return
 	}
 	if app, err = newDesktopApp(dataDir); err != nil {
-		fmt.Fprintln(os.Stderr, "初始化应用失败：", err)
+		fmt.Fprintln(os.Stderr, "Falha ao inicializar o aplicativo:", err)
 		os.Exit(1)
 	}
-	applog.Perf("App", "启动准备", time.Since(started))
+	applog.Perf("App", "Preparação da inicialização", time.Since(started))
 	runNativeShell(os.Args[1:])
 }
 

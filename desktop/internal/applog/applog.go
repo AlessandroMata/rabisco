@@ -29,7 +29,7 @@ func Init(dir string, enable bool) {
 	logsDir = dir
 	mu.Unlock()
 	SetEnabled(enable)
-	Info("App", "日志系统初始化")
+	Info("App", "Sistema de log inicializado")
 }
 
 // SetEnabled 开关日志输出；开启时强制写一条提示，便于在日志中定位开关时间。
@@ -38,7 +38,7 @@ func SetEnabled(value bool) {
 	enabled = value
 	mu.Unlock()
 	if value {
-		writeForce("INFO", "Logger", "日志输出已开启")
+		writeForce("INFO", "Logger", "Saída de log ativada")
 	}
 }
 
@@ -56,7 +56,7 @@ func Error(tag, message string) { Write("ERROR", tag, message) }
 
 // Perf 记录一次操作耗时（毫秒，两位小数）。
 func Perf(tag, operation string, elapsed time.Duration) {
-	Write("PERF", tag, fmt.Sprintf("%s 耗时 %.2fms", operation, float64(elapsed.Microseconds())/1000))
+	Write("PERF", tag, fmt.Sprintf("%s levou %.2fms", operation, float64(elapsed.Microseconds())/1000))
 }
 
 // Write 在日志开启时写入一行；level 不区分大小写。
@@ -71,7 +71,7 @@ func writeForce(level, tag, message string) {
 	line := formatLine(level, tag, message)
 	fmt.Fprintln(os.Stderr, line)
 	if err := appendToFile(line); err != nil {
-		fmt.Fprintln(os.Stderr, formatLine("WARN", "Logger", "写入日志文件失败："+err.Error()))
+		fmt.Fprintln(os.Stderr, formatLine("WARN", "Logger", "Falha ao gravar o arquivo de log: "+err.Error()))
 	}
 }
 
@@ -84,26 +84,26 @@ func appendToFile(line string) error {
 	dir := logsDir
 	mu.Unlock()
 	if dir == "" {
-		return fmt.Errorf("日志目录未初始化")
+		return fmt.Errorf("Diretório de log não inicializado")
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("创建日志目录失败：%w", err)
+		return fmt.Errorf("Falha ao criar o diretório de log: %w", err)
 	}
 	now := time.Now()
 	path := filepath.Join(dir, now.Format("2006-01-02")+".log")
 	if info, err := os.Stat(path); err == nil && info.Size() >= maxLogFileBytes {
 		rotated := filepath.Join(dir, now.Format("2006-01-02")+"-"+now.Format("150405")+".log")
 		if err := os.Rename(path, rotated); err != nil {
-			return fmt.Errorf("轮转日志文件失败：%w", err)
+			return fmt.Errorf("Falha ao rotacionar o arquivo de log: %w", err)
 		}
 	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
-		return fmt.Errorf("打开日志文件失败：%w", err)
+		return fmt.Errorf("Falha ao abrir o arquivo de log: %w", err)
 	}
 	defer file.Close()
 	if _, err := file.WriteString(line + "\n"); err != nil {
-		return fmt.Errorf("追加日志失败：%w", err)
+		return fmt.Errorf("Falha ao anexar ao log: %w", err)
 	}
 	return nil
 }

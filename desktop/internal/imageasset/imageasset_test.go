@@ -14,7 +14,7 @@ func TestPicgoCoreTimeout(t *testing.T) {
 	}
 	start := time.Now()
 	_, stderr, err := runPicgoCore(200*time.Millisecond, "sleep", "10")
-	if err == nil || !strings.Contains(err.Error(), "超时") || stderr != "" {
+	if err == nil || !strings.Contains(err.Error(), "tempo esgotado") || stderr != "" {
 		t.Fatalf("应返回超时错误：err=%v stderr=%q", err, stderr)
 	}
 	if d := time.Since(start); d > 3*time.Second {

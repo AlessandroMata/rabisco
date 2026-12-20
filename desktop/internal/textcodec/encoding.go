@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"golang.org/x/text/encoding/charmap"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -19,6 +20,8 @@ const (
 	EncodingUTF16LEBOM Encoding = "utf-16le-bom"
 	EncodingUTF16BEBOM Encoding = "utf-16be-bom"
 	EncodingGBK        Encoding = "gbk"
+	// EncodingANSI é o "ANSI" do Windows em português (Windows-1252).
+	EncodingANSI Encoding = "windows-1252"
 )
 
 var (
@@ -27,11 +30,11 @@ var (
 	utf16BEBOM = []byte{0xFE, 0xFF}
 )
 
-// Decode 按 BOM → 严格 UTF-8 → GBK 的顺序探测并解码。
+// Decode detecta e decodifica na ordem BOM → UTF-8 estrito → ANSI (Windows-1252), como o Notepad++ em português.
 func Decode(data []byte) (string, Encoding, error) {
 	if body, ok := bytes.CutPrefix(data, utf8BOM); ok {
 		if !utf8.Valid(body) {
-			return "", "", errors.New("读取 Markdown 文件失败：UTF-8 BOM 文件内容无效")
+			return "", "", errors.New("Falha ao ler o arquivo Markdown: conteúdo inválido no arquivo UTF-8 com BOM")
 		}
 		return string(body), EncodingUTF8BOM, nil
 	}
@@ -46,10 +49,27 @@ func Decode(data []byte) (string, Encoding, error) {
 	if utf8.Valid(data) {
 		return string(data), EncodingUTF8, nil
 	}
-	if text, ok := decodeGBKStrict(data); ok {
-		return text, EncodingGBK, nil
+	text, err := charmap.Windows1252.NewDecoder().Bytes(data)
+	if err != nil {
+		return "", "", errors.New("Falha ao ler o arquivo: o arquivo não é UTF-8 válido, UTF-16 com BOM nem ANSI")
 	}
-	return "", "", errors.New("读取 Markdown 文件失败：文件不是有效的 UTF-8、带 BOM 的 UTF-16 或 GBK 编码")
+	return string(text), EncodingANSI, nil
+}
+
+// Decoding converte data na codificação escolhida pelo usuário ("Reabrir com codificação").
+func Decoding(data []byte, encoding Encoding) (string, error) {
+	switch encoding {
+	case EncodingUTF8:
+		if !utf8.Valid(data) {
+			return "", errors.New("O arquivo não é UTF-8 válido")
+		}
+		return string(data), nil
+	case EncodingANSI:
+		text, err := charmap.Windows1252.NewDecoder().Bytes(data)
+		return string(text), err
+	}
+	text, _, err := Decode(data)
+	return text, err
 }
 
 // decodeGBKStrict 用 GB18030 解码器（WHATWG 的 GBK 解码即 GB18030）解码，出现替换字符即判失败。
@@ -64,7 +84,7 @@ func decodeGBKStrict(data []byte) (string, bool) {
 
 func decodeUTF16(body []byte, littleEndian bool) (string, error) {
 	if len(body)%2 != 0 {
-		return "", errors.New("读取 Markdown 文件失败：UTF-16 文件字节数无效")
+		return "", errors.New("Falha ao ler o arquivo Markdown: número de bytes inválido no arquivo UTF-16")
 	}
 	units := make([]uint16, len(body)/2)
 	for i := range units {
@@ -79,7 +99,7 @@ func decodeUTF16(body []byte, littleEndian bool) (string, error) {
 		switch {
 		case utf16.IsSurrogate(rune(units[i])):
 			if units[i] >= 0xDC00 || i+1 >= len(units) || units[i+1] < 0xDC00 || units[i+1] > 0xDFFF {
-				return "", errors.New("读取 Markdown 文件失败：UTF-16 文件内容无效")
+				return "", errors.New("Falha ao ler o arquivo Markdown: conteúdo inválido no arquivo UTF-16")
 			}
 			i++
 		}
@@ -109,12 +129,18 @@ func Encode(markdown string, encoding Encoding) ([]byte, error) {
 			}
 		}
 		return out, nil
+	case EncodingANSI:
+		encoded, err := charmap.Windows1252.NewEncoder().Bytes([]byte(markdown))
+		if err != nil {
+			return nil, errors.New("Falha ao salvar: o documento tem caracteres que o ANSI (Windows-1252) não representa; salve em UTF-8. O arquivo original não foi modificado")
+		}
+		return encoded, nil
 	case EncodingGBK:
 		encoded, err := simplifiedchinese.GBK.NewEncoder().Bytes([]byte(markdown))
 		if err != nil {
-			return nil, errors.New("保存 Markdown 文件失败：文档包含 GBK 无法表示的字符，原文件未被修改")
+			return nil, errors.New("Falha ao salvar o arquivo Markdown: o documento contém caracteres que o GBK não consegue representar; o arquivo original não foi modificado")
 		}
 		return encoded, nil
 	}
-	return nil, fmt.Errorf("不支持的编码：%s", encoding)
+	return nil, fmt.Errorf("Codificação não suportada: %s", encoding)
 }

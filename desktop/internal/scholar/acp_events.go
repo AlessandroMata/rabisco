@@ -352,11 +352,11 @@ func (e *acpEvents) message(id acp.MessageId, role string, appendContent bool, b
 			// Keep the transcript and its adjacent citation markers in bounds.
 			if role == "user" && strings.HasPrefix(content, "[@image](data:image/") &&
 				strings.HasSuffix(content, ")") && strings.Contains(content, ";base64,") {
-				content = "\n[图片]"
+				content = "\n[imagem]"
 			}
 			m.Text = acpTail(m.Text+content, limit)
 		case block.Image != nil:
-			m.Text = acpTail(m.Text+"\n[图片]", limit)
+			m.Text = acpTail(m.Text+"\n[imagem]", limit)
 		case block.Resource != nil && block.Resource.Resource.TextResourceContents != nil:
 			m.Text = acpTail(m.Text+"\n"+block.Resource.Resource.TextResourceContents.Text, limit)
 		case block.ResourceLink != nil:

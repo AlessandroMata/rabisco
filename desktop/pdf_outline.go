@@ -30,14 +30,14 @@ func init() {
 // validatePDF 要求数据以 %PDF- 开头且可解析出至少一页。
 func validatePDF(data []byte) error {
 	if len(data) < 5 || !bytes.HasPrefix(data, []byte("%PDF-")) {
-		return errors.New("文件缺少有效的 PDF 文件头")
+		return errors.New("O arquivo não tem um cabeçalho PDF válido")
 	}
 	ctx, err := readPDF(data)
 	if err != nil {
-		return fmt.Errorf("解析 PDF 失败：%w", err)
+		return fmt.Errorf("falha ao analisar o PDF: %w", err)
 	}
 	if ctx.PageCount == 0 {
-		return errors.New("PDF 不包含页面")
+		return errors.New("O PDF não contém páginas")
 	}
 	return nil
 }
@@ -61,7 +61,7 @@ type markerPosition struct {
 // addDocumentOutline 返回带书签的新 PDF 数据；任何标记缺失或重复都视为失败，由调用方保留原始 PDF。
 func addDocumentOutline(data []byte, entries []pdfOutlineEntry) ([]byte, error) {
 	if len(entries) == 0 {
-		return nil, errors.New("没有可生成的文档标题")
+		return nil, errors.New("Não há títulos de documento para gerar")
 	}
 	if err := validateOutlineEntries(entries); err != nil {
 		return nil, err
@@ -72,21 +72,21 @@ func addDocumentOutline(data []byte, entries []pdfOutlineEntry) ([]byte, error) 
 	}
 	ctx, err := readPDF(data)
 	if err != nil {
-		return nil, fmt.Errorf("解析 PDF 失败：%w", err)
+		return nil, fmt.Errorf("falha ao analisar o PDF: %w", err)
 	}
 	positions, err := collectMarkerPositions(ctx, expected)
 	if err != nil {
 		return nil, err
 	}
 	if len(positions) != len(entries) {
-		return nil, fmt.Errorf("标题定位标记数量不匹配：expected=%d actual=%d", len(entries), len(positions))
+		return nil, fmt.Errorf("quantidade de marcadores de posição de título incompatível: expected=%d actual=%d", len(entries), len(positions))
 	}
 	if err := buildOutlineTree(ctx, entries, positions); err != nil {
 		return nil, err
 	}
 	var output bytes.Buffer
 	if err := api.WriteContext(context.Background(), ctx, &output); err != nil {
-		return nil, fmt.Errorf("写入带书签 PDF 失败：%w", err)
+		return nil, fmt.Errorf("falha ao gravar o PDF com marcadores: %w", err)
 	}
 	if err := validatePDF(output.Bytes()); err != nil {
 		return nil, err
@@ -98,16 +98,16 @@ func validateOutlineEntries(entries []pdfOutlineEntry) error {
 	markers := map[string]bool{}
 	for _, entry := range entries {
 		if strings.TrimSpace(entry.Title) == "" {
-			return errors.New("文档标题不能为空")
+			return errors.New("O título do documento não pode ser vazio")
 		}
 		if entry.Level < 1 || entry.Level > 6 {
-			return fmt.Errorf("无效的标题级别：%d", entry.Level)
+			return fmt.Errorf("nível de título inválido: %d", entry.Level)
 		}
 		if !strings.HasPrefix(entry.MarkerURI, outlineMarkerPrefix) {
-			return errors.New("文档标题包含无效的定位标记")
+			return errors.New("O título do documento contém um marcador de posição inválido")
 		}
 		if markers[entry.MarkerURI] {
-			return errors.New("文档标题定位标记重复")
+			return errors.New("Marcador de posição de título do documento duplicado")
 		}
 		markers[entry.MarkerURI] = true
 	}
@@ -121,7 +121,7 @@ func collectMarkerPositions(ctx *model.Context, expected map[string]bool) (map[s
 	for pageNr := 1; pageNr <= ctx.PageCount; pageNr++ {
 		page, pageRef, _, err := xref.PageDict(context.Background(), pageNr, false)
 		if err != nil {
-			return nil, fmt.Errorf("读取 PDF 页面失败：%w", err)
+			return nil, fmt.Errorf("falha ao ler a página do PDF: %w", err)
 		}
 		annotsObject, ok := page.Find("Annots")
 		if !ok {
@@ -129,7 +129,7 @@ func collectMarkerPositions(ctx *model.Context, expected map[string]bool) (map[s
 		}
 		annots, err := xref.DereferenceArray(annotsObject)
 		if err != nil {
-			return nil, fmt.Errorf("PDF 页面注解格式无效：%w", err)
+			return nil, fmt.Errorf("formato de anotação de página do PDF inválido: %w", err)
 		}
 		filtered := make(types.Array, 0, len(annots))
 		changed := false
@@ -140,7 +140,7 @@ func collectMarkerPositions(ctx *model.Context, expected map[string]bool) (map[s
 			}
 			if ok && expected[uri] {
 				if _, duplicate := positions[uri]; duplicate {
-					return nil, errors.New("同一个标题定位标记在 PDF 中出现多次")
+					return nil, errors.New("O mesmo marcador de posição de título aparece várias vezes no PDF")
 				}
 				positions[uri] = markerPosition{page: pageRef, top: top}
 				changed = true
@@ -193,7 +193,7 @@ func markerFromAnnotation(xref *model.XRefTable, annotation types.Object) (strin
 	}
 	uriObject, err = xref.Dereference(uriObject)
 	if err != nil {
-		return "", 0, false, fmt.Errorf("读取 PDF 链接地址失败：%w", err)
+		return "", 0, false, fmt.Errorf("falha ao ler o endereço do link do PDF: %w", err)
 	}
 	var uri string
 	switch value := uriObject.(type) {
@@ -209,16 +209,16 @@ func markerFromAnnotation(xref *model.XRefTable, annotation types.Object) (strin
 	}
 	rectObject, ok := dict.Find("Rect")
 	if !ok {
-		return "", 0, false, errors.New("PDF 标题定位区域无效")
+		return "", 0, false, errors.New("Área de posição de título do PDF inválida")
 	}
 	rect, err := xref.DereferenceArray(rectObject)
 	if err != nil || len(rect) != 4 {
-		return "", 0, false, errors.New("PDF 标题定位区域长度无效")
+		return "", 0, false, errors.New("Comprimento da área de posição de título do PDF inválido")
 	}
 	y1, ok1 := pdfNumber(xref, rect[1])
 	y2, ok2 := pdfNumber(xref, rect[3])
 	if !ok1 || !ok2 {
-		return "", 0, false, errors.New("PDF 标题定位坐标无效")
+		return "", 0, false, errors.New("Coordenadas de posição de título do PDF inválidas")
 	}
 	return uri, max(y1, y2), true, nil
 }
@@ -263,7 +263,7 @@ func buildOutlineTree(ctx *model.Context, entries []pdfOutlineEntry, positions m
 		}
 		position, ok := positions[entry.MarkerURI]
 		if !ok {
-			return errors.New("缺少 PDF 标题定位信息")
+			return errors.New("Faltam informações de posição de título do PDF")
 		}
 		nodes[index] = outlineNode{parent: parent, position: position}
 		if parent >= 0 {
@@ -302,7 +302,7 @@ func buildOutlineTree(ctx *model.Context, entries []pdfOutlineEntry, positions m
 			}
 		}
 		if position < 0 {
-			return errors.New("PDF 书签层级关系无效")
+			return errors.New("Hierarquia de marcadores do PDF inválida")
 		}
 		dict := dicts[index]
 		// 标题以 UTF-16BE（带 BOM）的十六进制串写入，无需处理括号与反斜杠转义。
@@ -326,7 +326,7 @@ func buildOutlineTree(ctx *model.Context, entries []pdfOutlineEntry, positions m
 	rootDict.Insert("Count", types.Integer(len(entries)))
 	catalog, err := xref.Catalog()
 	if err != nil {
-		return fmt.Errorf("读取 PDF 文档目录失败：%w", err)
+		return fmt.Errorf("falha ao ler o sumário do documento PDF: %w", err)
 	}
 	catalog.Update("Outlines", *rootRef)
 	return nil

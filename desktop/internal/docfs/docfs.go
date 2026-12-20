@@ -22,6 +22,7 @@ const (
 	EncodingUTF16LEBOM = textcodec.EncodingUTF16LEBOM
 	EncodingUTF16BEBOM = textcodec.EncodingUTF16BEBOM
 	EncodingGBK        = textcodec.EncodingGBK
+	EncodingANSI       = textcodec.EncodingANSI
 )
 
 // DocumentPayload 是读写文档后返回给前端的内容与元数据；时间为 Unix 秒。
@@ -49,14 +50,14 @@ type FileStatus struct {
 func ReadDocument(path string) (DocumentPayload, error) {
 	status := Stat(path)
 	if !status.Exists {
-		return DocumentPayload{}, fmt.Errorf("文件不存在：%s", path)
+		return DocumentPayload{}, fmt.Errorf("arquivo não existe: %s", path)
 	}
 	if !status.IsFile {
-		return DocumentPayload{}, fmt.Errorf("路径不是文件：%s", path)
+		return DocumentPayload{}, fmt.Errorf("o caminho não é um arquivo: %s", path)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return DocumentPayload{}, fmt.Errorf("读取 Markdown 文件失败：%w", err)
+		return DocumentPayload{}, fmt.Errorf("falha ao ler o arquivo Markdown: %w", err)
 	}
 	markdown, encoding, err := Decode(data)
 	if err != nil {
@@ -73,7 +74,7 @@ func DetectFileEncoding(path string) (encoding Encoding, ok bool, err error) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", false, fmt.Errorf("读取原 Markdown 文件编码失败：%w", err)
+		return "", false, fmt.Errorf("falha ao ler a codificação do arquivo Markdown original: %w", err)
 	}
 	_, encoding, err = Decode(data)
 	if err != nil {
@@ -86,7 +87,7 @@ func DetectFileEncoding(path string) (encoding Encoding, ok bool, err error) {
 func WriteDocument(path, markdown string, encoding Encoding) (DocumentPayload, error) {
 	if parent := filepath.Dir(path); parent != "" {
 		if _, err := os.Stat(parent); err != nil {
-			return DocumentPayload{}, fmt.Errorf("保存目录不存在：%s", parent)
+			return DocumentPayload{}, fmt.Errorf("diretório de destino não existe: %s", parent)
 		}
 	}
 	if encoding == "" {
@@ -138,22 +139,22 @@ func WriteFileAtomically(path string, data []byte) error {
 	temp := filepath.Join(parent, "."+name+"."+strconv.Itoa(os.Getpid())+"."+strconv.FormatInt(time.Now().UnixNano(), 10)+".tmp")
 	file, err := os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
-		return fmt.Errorf("创建临时保存文件失败：%w", err)
+		return fmt.Errorf("falha ao criar o arquivo temporário de salvamento: %w", err)
 	}
 	if _, err := file.Write(data); err != nil {
 		file.Close()
 		os.Remove(temp)
-		return fmt.Errorf("写入临时保存文件失败：%w", err)
+		return fmt.Errorf("falha ao gravar o arquivo temporário de salvamento: %w", err)
 	}
 	if err := file.Sync(); err != nil {
 		file.Close()
 		os.Remove(temp)
-		return fmt.Errorf("同步临时保存文件失败：%w", err)
+		return fmt.Errorf("falha ao sincronizar o arquivo temporário de salvamento: %w", err)
 	}
 	file.Close()
 	if err := replaceFile(temp, path); err != nil {
 		os.Remove(temp)
-		return fmt.Errorf("保存文件失败：%w", err)
+		return fmt.Errorf("falha ao salvar o arquivo: %w", err)
 	}
 	syncDir(parent)
 	return nil

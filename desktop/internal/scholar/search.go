@@ -21,7 +21,7 @@ var (
 func Lookup(ctx context.Context, query string) ([]Entry, error) {
 	query = strings.TrimSpace(query)
 	if query == "" || len(query) > 512 {
-		return nil, fmt.Errorf("请输入 DOI、arXiv 编号或论文标题（最多 512 字节）")
+		return nil, fmt.Errorf("Informe um DOI, um identificador arXiv ou o título do artigo (máximo de 512 bytes)")
 	}
 	id := strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(query), "arxiv:"), "https://arxiv.org/abs/")
 	id = strings.TrimSpace(id)
@@ -47,7 +47,7 @@ func metadata(ctx context.Context, endpoint string) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("元数据服务返回 HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("O serviço de metadados retornou HTTP %d", resp.StatusCode)
 	}
 	return readBounded(resp.Body, 1<<20)
 }

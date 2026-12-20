@@ -22,7 +22,7 @@ var kpJS string
 var gen embed.FS
 
 // ErrUnavailable 表示构建时没有生成排版 WebAssembly。
-var ErrUnavailable = errors.New("精细排版 WebAssembly 未生成（构建时运行 go run ./scripts/kpwasm）")
+var ErrUnavailable = errors.New("WebAssembly de diagramação refinada não gerado (execute go run ./scripts/kpwasm durante a compilação)")
 
 var (
 	once   sync.Once

@@ -21,7 +21,7 @@ func newDetailsShell(t *testing.T, text string) (*Shell, *Tab) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN, Files: []string{writeDoc(t, text)}})
+	s := New(Options{Config: cfg, Locale: i18n.PtBR, Files: []string{writeDoc(t, text)}})
 	return s, s.activeTab()
 }
 

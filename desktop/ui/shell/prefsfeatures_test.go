@@ -61,7 +61,7 @@ func TestFilePreviewTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(Options{Config: cfg, Locale: i18n.ZhCN})
+	s := New(Options{Config: cfg, Locale: i18n.PtBR})
 	s.openPreview(a)
 	ta := s.activeTab()
 	if ta == nil || !ta.preview {

@@ -45,16 +45,17 @@ func TestDecodeAndEncodeRoundTripAllEncodings(t *testing.T) {
 			t.Fatalf("%s: decoded %q detected %s err %v", encoding, decoded, detected, err)
 		}
 	}
-	gbk, err := Encode("中文内容", EncodingGBK)
+	// Arquivo ANSI (Windows-1252) em português: bytes inválidos em UTF-8 são lidos como ANSI, não como GBK.
+	ansi, err := Encode("Ação, coração e pão", EncodingANSI)
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, detected, err := Decode(gbk)
-	if err != nil || decoded != "中文内容" || detected != EncodingGBK {
-		t.Fatalf("gbk decoded %q detected %s err %v", decoded, detected, err)
+	decoded, detected, err := Decode(ansi)
+	if err != nil || decoded != "Ação, coração e pão" || detected != EncodingANSI {
+		t.Fatalf("ansi decoded %q detected %s err %v", decoded, detected, err)
 	}
-	if _, err := Encode("emoji 😀", EncodingGBK); err == nil {
-		t.Fatal("GBK cannot represent emoji")
+	if _, err := Encode("emoji 😀", EncodingANSI); err == nil {
+		t.Fatal("ANSI não representa emoji")
 	}
 	if _, _, err := Decode([]byte{0xFF, 0xFE, 0x00}); err == nil {
 		t.Fatal("odd UTF-16 length must fail")

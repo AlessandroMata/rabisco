@@ -144,12 +144,12 @@ func Load(path string) (*Manager, error) {
 			if err := backupBrokenConfig(path); err != nil {
 				return nil, err
 			}
-			applog.Error("Config", "配置文件损坏，已备份并使用默认配置："+decodeErr.Error())
+			applog.Error("Config", "Arquivo de configuração corrompido; backup feito e configuração padrão em uso: "+decodeErr.Error())
 			config = AppConfig{}
 		}
 	case errors.Is(err, fs.ErrNotExist):
 	default:
-		return nil, fmt.Errorf("读取配置文件失败：%w", err)
+		return nil, fmt.Errorf("Falha ao ler o arquivo de configuração: %w", err)
 	}
 	config.normalize()
 	if err := migrateLegacySnapshotMarkdown(path, &config); err != nil {
@@ -241,10 +241,10 @@ func isEditorSettingKey(key string) bool {
 func (m *Manager) save(config *AppConfig) error {
 	content, err := json.Marshal(config, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
-		return fmt.Errorf("序列化配置失败：%w", err)
+		return fmt.Errorf("Falha ao serializar a configuração: %w", err)
 	}
 	if err := fsutil.WriteFileAtomic(m.path, content, ".tmp"); err != nil {
-		return fmt.Errorf("写入配置文件失败：%w", err)
+		return fmt.Errorf("Falha ao gravar o arquivo de configuração: %w", err)
 	}
 	return nil
 }
@@ -255,7 +255,7 @@ func backupBrokenConfig(path string) error {
 	}
 	backup := filepath.Join(filepath.Dir(path), "config.broken."+strconv.FormatInt(NowTS(), 10)+".json")
 	if err := os.Rename(path, backup); err != nil {
-		return fmt.Errorf("备份损坏配置失败：%w", err)
+		return fmt.Errorf("Falha ao fazer backup da configuração corrompida: %w", err)
 	}
 	return nil
 }
@@ -275,17 +275,17 @@ func migrateLegacySnapshotMarkdown(configPath string, config *AppConfig) error {
 				return err
 			}
 			if err := os.MkdirAll(snapshotDir, 0o755); err != nil {
-				return fmt.Errorf("创建快照目录失败：%w", err)
+				return fmt.Errorf("Falha ao criar o diretório de snapshots: %w", err)
 			}
 			if err := os.WriteFile(path, []byte(*markdown), 0o644); err != nil {
-				return fmt.Errorf("迁移快照正文失败：%w", err)
+				return fmt.Errorf("Falha ao migrar o conteúdo dos snapshots: %w", err)
 			}
 			migrated++
 		}
 		config.Snapshots.Documents[key] = records
 	}
 	if migrated > 0 {
-		applog.Info("Config", fmt.Sprintf("已迁移旧快照正文：%d 个", migrated))
+		applog.Info("Config", fmt.Sprintf("Conteúdos de snapshots antigos migrados: %d", migrated))
 	}
 	return nil
 }
@@ -296,12 +296,12 @@ func NowTS() int64 { return time.Now().Unix() }
 // ValidateContentID 校验正文存储标识，只允许 1~96 位 ASCII 字母数字、- 与 _，防止路径穿越。
 func ValidateContentID(id string) error {
 	if id == "" || len(id) > 96 {
-		return errors.New("正文存储标识非法")
+		return errors.New("Identificador de armazenamento de conteúdo inválido")
 	}
 	for i := 0; i < len(id); i++ {
 		b := id[i]
 		if !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '-' || b == '_') {
-			return errors.New("正文存储标识非法")
+			return errors.New("Identificador de armazenamento de conteúdo inválido")
 		}
 	}
 	return nil
@@ -324,7 +324,7 @@ func ResolveAppDataDir(identifier string) (string, error) {
 	case "windows":
 		appData := os.Getenv("APPDATA")
 		if appData == "" {
-			return "", errors.New("无法定位 APPDATA 目录")
+			return "", errors.New("Não foi possível localizar o diretório APPDATA")
 		}
 		return filepath.Join(appData, identifier), nil
 	case "darwin":

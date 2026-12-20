@@ -35,7 +35,7 @@ func ReplaceFile(source, target string) error {
 // WriteFileAtomic 先写同目录临时文件（target + suffix）并同步，再替换目标文件。
 func WriteFileAtomic(target string, data []byte, tempSuffix string) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return fmt.Errorf("创建目录失败：%w", err)
+		return fmt.Errorf("falha ao criar o diretório: %w", err)
 	}
 	temp := target + tempSuffix
 	if err := WriteFileSynced(temp, data); err != nil {

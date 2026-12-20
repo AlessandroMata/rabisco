@@ -40,7 +40,7 @@ func ListUserThemes(directory string) ([]UserThemeFile, error) {
 		return []UserThemeFile{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("读取主题目录失败：%w", err)
+		return nil, fmt.Errorf("Falha ao ler o diretório de temas: %w", err)
 	}
 	themes := []UserThemeFile{}
 	for _, entry := range entries {
@@ -50,14 +50,14 @@ func ListUserThemes(directory string) ([]UserThemeFile, error) {
 		}
 		content, err := ReadThemeText(filepath.Join(directory, entry.Name()))
 		if err != nil {
-			applog.Warn("Themes", fmt.Sprintf("跳过主题文件 %s：%v", id, err))
+			applog.Warn("Themes", fmt.Sprintf("Arquivo de tema %s ignorado: %v", id, err))
 			continue
 		}
 		themes = append(themes, UserThemeFile{ID: id, Content: content})
 	}
 	sort.Slice(themes, func(i, j int) bool { return themes[i].ID < themes[j].ID })
 	if len(themes) > maxUserThemes {
-		applog.Warn("Themes", fmt.Sprintf("用户主题超过 %d 个，仅加载前 %d 个", maxUserThemes, maxUserThemes))
+		applog.Warn("Themes", fmt.Sprintf("Há mais de %d temas do usuário; apenas os primeiros %d foram carregados", maxUserThemes, maxUserThemes))
 		themes = themes[:maxUserThemes]
 	}
 	return themes, nil
@@ -78,7 +78,7 @@ func SaveUserTheme(directory, id, content string) error {
 			return err
 		}
 		if len(existing) >= maxUserThemes {
-			return fmt.Errorf("最多保存 %d 个自定义主题", maxUserThemes)
+			return fmt.Errorf("É possível salvar no máximo %d temas personalizados", maxUserThemes)
 		}
 	}
 	return WriteThemeAtomically(path, content)
@@ -91,7 +91,7 @@ func DeleteUserTheme(directory, id string) error {
 		return err
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("删除主题失败：%w", err)
+		return fmt.Errorf("Falha ao excluir o tema: %w", err)
 	}
 	return nil
 }
@@ -100,7 +100,7 @@ func DeleteUserTheme(directory, id string) error {
 func ValidateUserThemeID(id string) error {
 	rest, ok := strings.CutPrefix(id, userThemeIDPrefix)
 	if !ok {
-		return errors.New("主题 ID 必须以 user- 开头")
+		return errors.New("O ID do tema deve começar com user-")
 	}
 	valid := len(id) <= maxUserThemeIDLength && rest != ""
 	if valid {
@@ -118,7 +118,7 @@ func ValidateUserThemeID(id string) error {
 		}
 	}
 	if !valid {
-		return errors.New("主题 ID 只能包含小写字母、数字和单个连字符")
+		return errors.New("O ID do tema só pode conter letras minúsculas, números e hifens simples")
 	}
 	return nil
 }
@@ -135,13 +135,13 @@ func RequireJSONExtension(path string) error {
 	if strings.EqualFold(filepath.Ext(path), ".json") {
 		return nil
 	}
-	return errors.New("主题文件必须是 .json 文件")
+	return errors.New("O arquivo de tema deve ser um arquivo .json")
 }
 
 // RequireThemeContentSize 拒绝超过 256 KB 的主题原文。
 func RequireThemeContentSize(content string) error {
 	if len(content) > maxThemeFileBytes {
-		return errors.New("主题文件过大（上限 256 KB）")
+		return errors.New("Arquivo de tema grande demais (limite de 256 KB)")
 	}
 	return nil
 }
@@ -150,17 +150,17 @@ func RequireThemeContentSize(content string) error {
 func ReadThemeText(path string) (string, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return "", fmt.Errorf("读取主题文件失败：%w", err)
+		return "", fmt.Errorf("Falha ao ler o arquivo de tema: %w", err)
 	}
 	if !info.Mode().IsRegular() {
-		return "", errors.New("主题路径不是文件")
+		return "", errors.New("O caminho do tema não é um arquivo")
 	}
 	if info.Size() > maxThemeFileBytes {
-		return "", errors.New("主题文件过大（上限 256 KB）")
+		return "", errors.New("Arquivo de tema grande demais (limite de 256 KB)")
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("读取主题文件失败：%w", err)
+		return "", fmt.Errorf("Falha ao ler o arquivo de tema: %w", err)
 	}
 	return string(content), nil
 }
@@ -168,7 +168,7 @@ func ReadThemeText(path string) (string, error) {
 // WriteThemeAtomically 先写同目录临时文件再替换，避免写入中断留下半个 JSON。
 func WriteThemeAtomically(path, content string) error {
 	if err := fsutil.WriteFileAtomic(path, []byte(content), ".tmp"); err != nil {
-		return fmt.Errorf("写入主题失败：%w", err)
+		return fmt.Errorf("Falha ao gravar o tema: %w", err)
 	}
 	return nil
 }

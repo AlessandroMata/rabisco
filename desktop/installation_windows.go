@@ -43,12 +43,12 @@ func currentPackageFamilyName() (string, error) {
 		return "", nil
 	}
 	if syscall.Errno(result) != errInsufficientBuffer || length == 0 {
-		return "", fmt.Errorf("读取当前 MSIX 包系列名称长度失败，Windows 错误码：%d", result)
+		return "", fmt.Errorf("falha ao ler o comprimento do nome da família do pacote MSIX atual, código de erro do Windows: %d", result)
 	}
 	buffer := make([]uint16, length)
 	result, _, _ = procGetCurrentPackageFamilyName.Call(uintptr(unsafe.Pointer(&length)), uintptr(unsafe.Pointer(&buffer[0])))
 	if result != 0 {
-		return "", fmt.Errorf("读取当前 MSIX 包系列名称失败，Windows 错误码：%d", result)
+		return "", fmt.Errorf("falha ao ler o nome da família do pacote MSIX atual, código de erro do Windows: %d", result)
 	}
 	return winapi.UTF16ToString(buffer), nil
 }
@@ -88,7 +88,7 @@ func installLocations() []string {
 func isCurrentWindowsInstallerInstallation() (bool, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return false, fmt.Errorf("读取 Nomo 可执行文件路径失败：%w", err)
+		return false, fmt.Errorf("falha ao ler o caminho do executável do Nomo: %w", err)
 	}
 	normalize := func(path string) string {
 		if resolved, err := filepath.EvalSymlinks(path); err == nil {
@@ -105,7 +105,7 @@ func isCurrentWindowsInstallerInstallation() (bool, error) {
 			continue
 		}
 		if strings.HasPrefix(normalizedExe, normalize(location)) {
-			applog.Info("Update", "检测到安装版环境")
+			applog.Info("Update", "Ambiente de versão instalada detectado")
 			return true, nil
 		}
 	}
@@ -136,10 +136,10 @@ func currentInstallationKind() (installationKind, error) {
 func launchInstallerAndExit(installer string) error {
 	exe, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("读取 Nomo 可执行文件路径失败：%w", err)
+		return fmt.Errorf("falha ao ler o caminho do executável do Nomo: %w", err)
 	}
 	if strings.ContainsAny(installer+exe, `"%^&|<>`) {
-		return errors.New("更新路径包含 cmd 无法安全传递的字符")
+		return errors.New("O caminho da atualização contém caracteres que o cmd não consegue passar com segurança")
 	}
 	script := fmt.Sprintf(`/c timeout /t 2 /nobreak >nul & "%s" /S & start "" "%s"`, installer, exe)
 	comspec := os.Getenv("ComSpec")
@@ -150,7 +150,7 @@ func launchInstallerAndExit(installer string) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd.exe ` + script, HideWindow: true,
 		CreationFlags: winapi.CREATE_NEW_PROCESS_GROUP | winapi.DETACHED_PROCESS}
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("启动更新安装器失败：%w", err)
+		return fmt.Errorf("falha ao iniciar o instalador da atualização: %w", err)
 	}
 	go func() {
 		destroyAppTray()

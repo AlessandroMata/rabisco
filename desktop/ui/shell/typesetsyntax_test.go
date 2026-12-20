@@ -25,7 +25,7 @@ func TestTypesetCompletionInEditor(t *testing.T) {
 			if !tt.HasText(tc.accept) {
 				t.Fatalf("missing candidate %s: %v", tc.accept, tt.Texts())
 			}
-			if doc := map[string]string{`\`: "选择文档类，决定文章、报告或书籍的基本版式。", "#": "为当前作用域设置指定元素的默认参数。"}[tc.input]; doc != "" && !tt.HasText(doc) {
+			if doc := map[string]string{`\`: "Escolhe a classe do documento, que define o layout básico de artigo, relatório ou livro.", "#": "Define os parâmetros padrão do elemento indicado no escopo atual."}[tc.input]; doc != "" && !tt.HasText(doc) {
 				t.Fatalf("missing documentation: %v", tt.Texts())
 			}
 			snapshot(t, tt, "syntax-"+tc.ext)

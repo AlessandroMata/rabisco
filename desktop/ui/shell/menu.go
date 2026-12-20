@@ -49,8 +49,12 @@ func (s *Shell) menuGroups() []menuGroup {
 			custom(command{id: "save", label: "save", sep: true, run: func(s *Shell) { s.save(s.activeTab(), false, nil) }}, "save-file"),
 			{id: "saveAs", label: "saveAs", mods: cmd | shift, key: ui.KeyS, run: func(s *Shell) { s.save(s.activeTab(), true, nil) }},
 			custom(command{id: "exportHtml", label: "exportHtml", sep: true, run: (*Shell).exportHTML}, "export-html"),
-			custom(command{id: "exportPdf", label: "exportPdf", run: (*Shell).exportPDF}, "export-pdf"),
-			{id: "exportWord", label: "exportWord", run: (*Shell).exportWord},
+			{id: "exportTab", label: "exportTab", run: func(s *Shell) {
+				if t := s.activeTab(); t != nil {
+					s.exportTab(t)
+				}
+			}},
+			{id: "exportAllTabs", label: "exportAllTabs", run: (*Shell).exportAllTabs},
 			{id: "snapshots", label: "documentSnapshotsEllipsis", sep: true, run: (*Shell).openSnapshots},
 			{id: "close", label: "closeCurrentFile", mods: cmd, key: ui.KeyW, sep: true, run: func(s *Shell) {
 				if t := s.activeTab(); t != nil {
@@ -93,7 +97,7 @@ func (s *Shell) menuGroups() []menuGroup {
 					s.setMode(modeSource)
 				}
 			}}, "toggle-source"),
-			{id: "sidebar", label: "showHideExplorer", sep: true, run: func(s *Shell) {
+			{id: "sidebar", label: "showHideExplorer", mods: cmd | shift, key: ui.KeyE, sep: true, run: func(s *Shell) {
 				width := scholarCompactWidth
 				if s.win != nil {
 					width, _ = s.win.ContentSize()
@@ -107,15 +111,27 @@ func (s *Shell) menuGroups() []menuGroup {
 				}
 				s.toggleOutline()
 			}},
-			custom(command{id: "toolbar", label: "showToolbar", run: (*Shell).toggleToolbar}, "toggle-toolbar"),
+			{id: "wordWrap", label: "wordWrap", sep: true, run: (*Shell).toggleWordWrap},
+			{id: "lineNumbers", label: "showLineNumbers", run: (*Shell).toggleLineNumbers},
+			custom(command{id: "toolbar", label: "showToolbar", sep: true, run: (*Shell).toggleToolbar}, "toggle-toolbar"),
 			custom(command{id: "focus", label: "enterFocusMode", run: (*Shell).toggleFocus}, "toggle-focus"),
 			custom(command{id: "mini", label: "markdownMiniShortcut", run: (*Shell).toggleMini}, "toggle-markdown-mini"),
 			{id: "zoomIn", label: "increaseZoom", mods: cmd, key: ui.KeyEqual, sep: true, run: func(s *Shell) { s.zoom(10) }},
 			{id: "zoomOut", label: "decreaseZoom", mods: cmd, key: ui.KeyMinus, run: func(s *Shell) { s.zoom(-10) }},
-			custom(command{id: "theme", label: "switchTheme", sep: true, run: func(s *Shell) { s.toggleTheme(s.prefs.ThemeMode == "dark") }}, "toggle-theme"),
+			{id: "themeColors", label: "themeAndColorsEllipsis", sep: true, run: (*Shell).openAppearanceSettings},
+			custom(command{id: "theme", label: "switchTheme", run: func(s *Shell) { s.toggleTheme(s.prefs.ThemeMode == "dark") }}, "toggle-theme"),
 		}},
 	}
-	groups = append(groups, menuGroup{"scholarWorkspace", []command{
+	if academicFeatures {
+		groups = append(groups, menuGroup{"scholarWorkspace", s.scholarCommands()})
+	}
+	return s.finishMenuGroups(groups)
+}
+
+// scholarCommands são os comandos do espaço acadêmico (só com academicFeatures).
+func (s *Shell) scholarCommands() []command {
+	cmd := ui.Cmd
+	return []command{
 		{id: "scholarCite", label: "scholarInsertLocalCitations", mods: scholarCiteMods, key: ui.KeyK, run: (*Shell).openScholarCitations},
 		{id: "scholarLibrary", label: "scholarOpenLibrary", run: func(s *Shell) {
 			if p := s.scholarForTab(s.activeTab()); p != nil && s.win != nil {
@@ -143,8 +159,11 @@ func (s *Shell) menuGroups() []menuGroup {
 				s.openScholarPalette(p)
 			}
 		}},
-	}})
+	}
+}
 
+// finishMenuGroups aplica os atalhos personalizados (shortcutPreferences) aos comandos.
+func (s *Shell) finishMenuGroups(groups []menuGroup) []menuGroup {
 	for _, g := range groups {
 		for i := range g.items {
 			if it := &g.items[i]; it.sc != "" {

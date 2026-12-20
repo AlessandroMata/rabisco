@@ -42,32 +42,32 @@ func packageLocalStateFile(name string) (string, error) {
 		return "", err
 	}
 	if family == "" {
-		return "", errors.New("当前进程没有 MSIX 包身份。")
+		return "", errors.New("O processo atual não tem identidade de pacote MSIX.")
 	}
 	local := os.Getenv("LOCALAPPDATA")
 	if local == "" {
-		return "", errors.New("无法读取 LOCALAPPDATA。")
+		return "", errors.New("Não foi possível ler LOCALAPPDATA.")
 	}
 	return filepath.Join(local, "Packages", family, "LocalState", name), nil
 }
 
 func writeMarker(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("创建 MSIX LocalState 目录失败：%w", err)
+		return fmt.Errorf("falha ao criar o diretório LocalState do MSIX: %w", err)
 	}
 	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
 		return nil
 	}
 	temp := filepath.Join(filepath.Dir(path), fmt.Sprintf(".%s.%d.tmp", filepath.Base(path), os.Getpid()))
 	if err := os.WriteFile(temp, []byte("1"), 0o644); err != nil {
-		return fmt.Errorf("写入 MSIX LocalState 标记失败：%w", err)
+		return fmt.Errorf("falha ao gravar o marcador LocalState do MSIX: %w", err)
 	}
 	if err := os.Rename(temp, path); err != nil {
 		os.Remove(temp)
 		if info, statErr := os.Stat(path); statErr == nil && info.Mode().IsRegular() {
 			return nil
 		}
-		return fmt.Errorf("提交 MSIX LocalState 标记失败：%w", err)
+		return fmt.Errorf("falha ao confirmar o marcador LocalState do MSIX: %w", err)
 	}
 	return nil
 }
@@ -88,7 +88,7 @@ func setContextMenuEnabled(enabled bool) error {
 	}
 	if enabled {
 		if err := os.Remove(marker); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("启用 MSIX 右键菜单失败：%w", err)
+			return fmt.Errorf("falha ao ativar o menu de contexto do MSIX: %w", err)
 		}
 	} else if err := writeMarker(marker); err != nil {
 		return err
@@ -101,7 +101,7 @@ func openWindowsSettings(uri string) error {
 	cmd := exec.Command("explorer.exe", uri)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("打开 Windows 设置失败：%w", err)
+		return fmt.Errorf("falha ao abrir as configurações do Windows: %w", err)
 	}
 	go cmd.Wait()
 	return nil
@@ -110,7 +110,7 @@ func openWindowsSettings(uri string) error {
 func executableInfo() (path, fileName string, err error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return "", "", fmt.Errorf("读取 Nomo 可执行文件路径失败：%w", err)
+		return "", "", fmt.Errorf("falha ao ler o caminho do executável do Nomo: %w", err)
 	}
 	return exe, filepath.Base(exe), nil
 }
@@ -118,11 +118,11 @@ func executableInfo() (path, fileName string, err error) {
 func writeRegistryString(path, name, value string) error {
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("写入 Windows 文件关联失败：%w", err)
+		return fmt.Errorf("falha ao gravar a associação de arquivos do Windows: %w", err)
 	}
 	defer key.Close()
 	if err := key.SetStringValue(name, value); err != nil {
-		return fmt.Errorf("写入 Windows 文件关联失败：%w", err)
+		return fmt.Errorf("falha ao gravar a associação de arquivos do Windows: %w", err)
 	}
 	return nil
 }

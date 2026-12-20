@@ -362,7 +362,7 @@ func validateScholarPatchReferences(ctx context.Context, library *scholar.Librar
 	begin := snap.LineStart(snap.LineOf(target.start))
 	end := snap.LineEnd(snap.LineOf(target.end))
 	if end-begin > 4<<20 {
-		return fmt.Errorf("受影响的源码行超过引用校验上限")
+		return fmt.Errorf("As linhas de código-fonte afetadas excedem o limite de validação de referências")
 	}
 	old := snap.Slice(begin, end)
 	if !strings.ContainsAny(old+next, "\\@") {
@@ -371,7 +371,7 @@ func validateScholarPatchReferences(ctx context.Context, library *scholar.Librar
 	prefix := begin
 	if typst {
 		if snap.Len() > 4<<20 {
-			return fmt.Errorf("Typst 源码超过引用上下文校验上限")
+			return fmt.Errorf("O código-fonte Typst excede o limite de validação do contexto de referências")
 		}
 		prefix, end = 0, snap.Len()
 	}
@@ -393,7 +393,7 @@ func validateScholarPatchReferences(ctx context.Context, library *scholar.Librar
 		}
 	})
 	if unknown != "" {
-		return fmt.Errorf("提议包含未知引用键 %s", unknown)
+		return fmt.Errorf("a proposta contém chave de referência desconhecida %s", unknown)
 	}
 	return ctx.Err()
 }

@@ -65,7 +65,7 @@ func (s *Shell) runUpdateCheck(startup bool) {
 		s.postToSettings(func() {
 			u.checking, u.checked = false, err == nil
 			if err != nil {
-				applog.Warn("Update", "检查更新失败："+err.Error())
+				applog.Warn("Update", "Falha ao verificar atualização: "+err.Error())
 				if !startup {
 					u.err = s.tr("softwareUpdateFailed") + " " + err.Error()
 				}
@@ -221,7 +221,7 @@ func (s *Shell) updateNoticeDialog(c *ui.Context) {
 						raw, _ := json.Marshal(v)
 						config.PutSetting(cf, updateDismissedKey, string(raw))
 					}); err != nil {
-						applog.Warn("Update", "记录忽略的版本失败："+err.Error())
+						applog.Warn("Update", "Falha ao registrar a versão ignorada: "+err.Error())
 					}
 					u.notice = false
 				}
@@ -255,7 +255,7 @@ func (s *Shell) showInstalledNotes() {
 	if last != current {
 		raw, _ := json.Marshal(current)
 		if err := s.cfg.Update(func(cf *config.AppConfig) { config.PutSetting(cf, lastLaunchedVersionKy, string(raw)) }); err != nil {
-			applog.Warn("Update", "记录启动版本失败："+err.Error())
+			applog.Warn("Update", "Falha ao registrar a versão de inicialização: "+err.Error())
 		}
 	}
 	if last == "" || last == current || current == "0.0.0" || s.opts.ReleaseNotes == nil {
@@ -267,7 +267,7 @@ func (s *Shell) showInstalledNotes() {
 	go func() {
 		notes, err := s.opts.ReleaseNotes(current)
 		if err != nil {
-			applog.Warn("Update", "读取更新日志失败："+err.Error())
+			applog.Warn("Update", "Falha ao ler o registro de alterações: "+err.Error())
 		}
 		s.post(func() {
 			s.upd.installedNotes, s.upd.installedVersion, s.upd.notes = true, current, notes
