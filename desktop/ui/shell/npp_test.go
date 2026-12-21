@@ -148,7 +148,7 @@ func TestThemeDefaultsCarbonAndCustomColors(t *testing.T) {
 	if s.prefs.ThemeMode != "dark" || s.currentTheme().ID != themes.CarbonThemeID {
 		t.Fatal("Carbono não ligado")
 	}
-	if bg := s.ch.content; bg != ui.Hex("#2B2D31") || s.ch.sidebar != ui.Hex("#26282C") {
+	if bg := s.ch.content; bg != ui.Hex("#33363B") || s.ch.sidebar != ui.Hex("#2E3135") {
 		t.Fatalf("janela não está em carbono: content=%v sidebar=%v", bg, s.ch.sidebar)
 	}
 	s.prefs.CustomTextColor, s.prefs.CustomBackgroundColor = "#FFCC00", "#102030"
