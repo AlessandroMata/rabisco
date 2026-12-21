@@ -198,7 +198,7 @@ func (s *Shell) deleteTheme() {
 		return
 	}
 	s.loadThemes()
-	s.prefs.ColorThemeID = themes.DefaultThemeID
+	s.prefs.ColorThemeID = themes.CarbonThemeID
 	s.setPref("colorThemeId")
 }
 

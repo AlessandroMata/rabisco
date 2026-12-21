@@ -131,7 +131,7 @@ func defaultPrefs() Prefs {
 		OutlineDefaultExpandLevel: 2, CodeBlockLineNumbersVisible: true, CodeBlockIndent: "spaces-2",
 		InlineCodeRenderingEnabled: true, CopyMarkdownSyntaxEnabled: true, RenderMode: "hardware",
 		SoftwareUpdateAutoCheck: false /* releases do projeto original trocariam o app */, PDFPaperSize: "A4", PDFOrientation: "portrait", PDFMarginMm: 20, PDFPageNumbers: "none",
-		ColorThemeID: themes.DefaultThemeID, QuickInsertEnabled: true, QuickInsertTrigger: "/",
+		ColorThemeID: themes.CarbonThemeID, QuickInsertEnabled: true, QuickInsertTrigger: "/",
 		MarkdownLintRuleSet: "relaxed", ShortcutPreferences: maps.Clone(defaultShortcuts),
 		ImageHandlingSettings: ImageSettings{ImageInsertStrategy: "copy-assets", UploadProvider: "picgo",
 			PicgoServerURL: "http://127.0.0.1:36677/upload", PicgoCoreCommand: "picgo", DefaultImageAlign: "none"},

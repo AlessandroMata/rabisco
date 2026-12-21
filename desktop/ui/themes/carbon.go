@@ -2,25 +2,25 @@ package themes
 
 import "maps"
 
-// CarbonThemeID é o tema escuro "Carbono": cinza-grafite (não preto puro), com texto suave. A variante clara
+// CarbonThemeID é o tema escuro "Carbono": cinza médio (meio-termo, não preto), com texto suave. A variante clara
 // é a do tema padrão.
 const CarbonThemeID = "notepad-carbon"
 
 var carbonDark = map[string]string{
-	"background": "#1F2023", "surface": "#2A2C30", "rail": "#232528", "chrome": "#26282B",
-	"documentBackground": "#1F2023", "sidebarActive": "#383B40", "foreground": "#D7D9DC",
-	"mutedForeground": "#8D9198", "border": "#3A3D42", "selection": "#2F4F7F", "hoverBackground": "#303236",
+	"background": "#2B2D31", "surface": "#35373C", "rail": "#26282C", "chrome": "#303237",
+	"documentBackground": "#2B2D31", "sidebarActive": "#43464C", "foreground": "#DCDEE1",
+	"mutedForeground": "#989CA3", "border": "#44474D", "selection": "#2F4F7F", "hoverBackground": "#3A3C41",
 	"heading": "#ECEDEF", "link": "#7AAEF5", "accent": "#7AAEF5", "accentStrong": "#9BC2FA",
 	"accentFill": "#2C4466", "onAccent": "#FFFFFF", "success": "#6CC08B", "warning": "#E5B95C", "danger": "#EF7B7B",
-	"blockquoteBorder": "#4A4E55", "blockquoteForeground": "#B5B8BD", "blockquoteBackground": "#25272A",
-	"blockquoteClassicBackground": "#25272A",
-	"codeBackground":              "#26282C", "codeForeground": "#D7D9DC", "codeBorder": "#3A3D42",
+	"blockquoteBorder": "#4A4E55", "blockquoteForeground": "#B5B8BD", "blockquoteBackground": "#313338",
+	"blockquoteClassicBackground": "#313338",
+	"codeBackground":              "#313338", "codeForeground": "#D7D9DC", "codeBorder": "#44474D",
 	"codeKeyword": "#C792EA", "codeBoolean": "#F78C6C", "codeNumber": "#F78C6C", "codeString": "#A5D6A7",
 	"codeOperator": "#89DDFF", "codePunctuation": "#9AA0A6",
-	"tableBorder": "#3A3D42", "tableHeaderBackground": "#2A2C30",
-	"titlebarBackground": "#26282B", "titlebarBorder": "#3A3D42", "titlebarForeground": "#D7D9DC",
-	"dropdownBackground": "#2A2C30", "dropdownBorder": "#3A3D42",
-	"scrollbarTrack": "#1F2023", "scrollbarThumbIdle": "#3A3D4280", "scrollbarThumb": "#4A4E55",
+	"tableBorder": "#44474D", "tableHeaderBackground": "#35373C",
+	"titlebarBackground": "#26282C", "titlebarBorder": "#44474D", "titlebarForeground": "#D7D9DC",
+	"dropdownBackground": "#35373C", "dropdownBorder": "#44474D",
+	"scrollbarTrack": "#2B2D31", "scrollbarThumbIdle": "#55595F80", "scrollbarThumb": "#5A5E65",
 	"scrollbarThumbHover": "#5A5F67", "scrollbarThumbActive": "#6A7078",
 }
 
